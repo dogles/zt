@@ -23,6 +23,7 @@ export const CONSTANTS = {
   // Bite mechanics
   BITE_DURATION: 0.5, // seconds
   BITE_DAMAGE_PER_SECOND: 20, // health reduction per second while biting
+  BITE_RANGE: 20, // pixels
 
   // Rewind mechanics
   REWIND_SPEED_MULTIPLIER: 4,
@@ -40,11 +41,13 @@ export const CONSTANTS = {
   // Bullets and weapons
   BULLET_SPEED: 500, // pixels/second
   BULLET_TRAIL_FADE_DURATION: 0.5, // seconds
+  BULLET_DAMAGE: 100,
 
   // Weapon cooldowns and reload
   MELEE_COOLDOWN: 0.5, // seconds
   MELEE_DAMAGE_RANGE: 30, // pixels
   MELEE_DAMAGE_ARC: 90, // degrees
+  MELEE_DAMAGE: 100,
 
   POLICE_PISTOL_COOLDOWN: 0.2, // seconds
   POLICE_PISTOL_ROUNDS: 6,

@@ -30,15 +30,16 @@ zombietime-prototype/
     `-- assets/               # Placeholder graphics (empty)
 ```
 
-## Recent Implementation Notes (Steps 6-10)
+## Recent Implementation Notes (Steps 6-14)
 - `src/entities/Entity.js`: Base entity builds placeholder textures and can create Matter-backed sprites when collisions are needed; syncs position/rotation in `update()`.
-- `src/entities/Zombie.js`: Player zombie movement uses forward motion, mouse-driven rotation, and a run speed multiplier while the mouse is held; now uses a Matter sensor sprite for overlap checks.
-- `src/entities/Human.js`: Basic NPC entity with placeholder colors and optional patrol routes; rotates and moves along waypoints at `HUMAN_*` speeds.
+- `src/entities/Zombie.js`: Player zombie movement uses forward motion, mouse-driven rotation, and a run speed multiplier while the mouse is held; now uses a Matter sensor sprite for overlap checks. Bite sequence is implemented with timers and health restore on bite completion.
+- `src/entities/Human.js`: NPCs implement patrol movement, flee/combat AI by type, bite tracking, and weapon handling (melee/ranged). Humans stop moving while reloading or being bitten.
 - `src/entities/Corpse.js`: Corpse entity extends Entity with static Matter sensor bodies and tracks `createdAt`/`humanType` for reanimation ordering.
 - `src/managers/InputHandler.js`: Tracks mouse world position via the camera, button state, and keyboard state; exposes `getMouseAngle` and `isRunning`, with throttled input logging.
-- `src/managers/EntityManager.js`: Stores zombies, humans, and corpses; assigns the first zombie as `playerZombie`, and updates zombie/human movement each frame.
+- `src/entities/Bullet.js`: Bullet movement, trails, and obstacle/bounds handling implemented for ranged fire.
+- `src/managers/EntityManager.js`: Stores zombies, humans, corpses, and bullets; assigns the first zombie as `playerZombie`, updates entities each frame, and handles bite/bullet collision checks.
 - `src/scenes/GameScene.js`: Uses WORLD_WIDTH/WORLD_HEIGHT for bounds, creates a repeating floor tile for visual movement, initializes managers, spawns a player zombie plus sample humans, and includes a debug key to kill a human for corpse validation.
-- `src/constants.js`: Adds WORLD_WIDTH/WORLD_HEIGHT and ZOMBIE_RUN_SPEED_MULTIPLIER for world sizing and run speed tuning.
+- `src/constants.js`: Adds bite and combat tuning (bite range, bullet/melee damage) alongside world sizing and run speed tuning.
 
 ## Core Classes
 
@@ -100,7 +101,7 @@ zombietime-prototype/
 
 #### Zombie.js
 **Purpose**: Represents a player-controlled zombie
-**Status**: Partially implemented (Step 8 movement)
+**Status**: Implemented (Steps 8, 11, 12)
 **Responsibilities**:
 - Store zombie state (position, rotation, velocity, health)
 - Update movement logic (forward + rotation toward mouse)
@@ -140,13 +141,14 @@ zombietime-prototype/
 
 #### Human.js
 **Purpose**: Base class for all NPC humans with AI behaviors
-**Status**: Partially implemented (Step 9 patrol movement)
+**Status**: Implemented (Steps 9, 11, 13)
 **Responsibilities**:
 - Store human state (position, rotation, velocity, health, type, weapon)
 - Implement AI behaviors specific to human type
 - Manage weapon firing and reloading
 - Handle patrol route following (basic loop implemented)
 - Die and create corpse when health reaches zero
+ - Stop movement while reloading or being bitten
 
 **Key Properties**:
 - `x, y` - Position
@@ -224,7 +226,7 @@ zombietime-prototype/
 
 #### Bullet.js
 **Purpose**: Projectile fired by human ranged weapons
-**Status**: Stub (Implementation starts Step 14)
+**Status**: Implemented (Step 14)
 **Responsibilities**:
 - Travel in straight line at BULLET_SPEED
 - Leave visual trail of particles
@@ -310,7 +312,7 @@ zombietime-prototype/
 
 #### EntityManager.js
 **Purpose**: Central registry and controller for all game entities
-**Status**: Partially implemented (Steps 8-9)
+**Status**: Partially implemented (Steps 8-9, 11-14)
 **Responsibilities**:
 - Maintain lists of all active entities (zombies, humans, corpses, bullets, fires)
 - Register/deregister entities as they're created/destroyed
@@ -338,6 +340,7 @@ zombietime-prototype/
 - `removeBullet(bullet)` - Unregister bullet
 - `removeFire(fire)` - Unregister fire
 - `updateAll(deltaTime)` - Update all entities and handle collisions (Steps 8+)
+  - Includes bite proximity checks and bullet collisions
 - `getOldestUnreanimatedCorpse()` - Select corpse for reanimation (Step 17)
 - `getEntityAt(x, y, radius)` - Test helper for finding nearby entities
 - `getHumansInRadius(x, y, radius)` - Find humans near position (for AI)
@@ -531,7 +534,7 @@ zombietime-prototype/
 4. **Rewind Mechanics** (4x speed, 0.1s snapshot interval)
 5. **Fog of War** (150px visibility radius, persists across rewind)
 6. **Human Mechanics** (rotation 180 deg/s, patrol 50px/s, flee 80px/s)
-7. **Bullets & Weapons** (500px/s speed, 0.5s trail fade)
+7. **Bullets & Weapons** (500px/s speed, 0.5s trail fade, bullet damage)
 8. **Individual Weapon Stats**:
    - Melee: 0.5s cooldown, 30px range, 90 deg arc
    - Police Pistol: 0.2s cooldown, 6 rounds, 1s reload, 0.1 spread
@@ -568,7 +571,7 @@ const speed = CONSTANTS.ZOMBIE_SPEED;  // 100
 - `isBiting` - Flag for bite animation state
 - `sprite` - Phaser sprite for rendering
 
-**Key Methods** (stubs with implementation steps):
+**Key Methods**:
 - `update(deltaTime, inputs)` - Movement, rotation, health decay (Step 8)
 - `bite(human)` - Initiate bite sequence (Step 11)
 - `takeDamage(amount)` - Reduce health (Step 12)
@@ -593,11 +596,13 @@ const speed = CONSTANTS.ZOMBIE_SPEED;  // 100
 - `weapon` - Weapon object (null for Civilian)
 - `patrolRoute` - Array of waypoints for patrol behavior
 
-**Key Methods** (partial):
+**Key Methods**:
 - `update(deltaTime, zombies)` - Basic patrol movement (Step 9)
 - `attack(target)` - Fire/melee weapon (Step 13)
 - `takeDamage(amount)` - Reduce health (Step 13)
 - `die()` - Create corpse (Step 10)
+ - `registerBite(zombie)` - Track active bites and reset timers (Step 11)
+ - `resolveBite(zombie)` - Resolve bite completion and human death (Step 11)
 
 **AI Behaviors** (Step 13):
 - **Civilian**: Flee from zombies at 80 px/s within 150px radius
@@ -669,7 +674,7 @@ const speed = CONSTANTS.ZOMBIE_SPEED;  // 100
 - `addCorpse(corpse)` - Register corpse, maintain creation order (Step 10)
 - `addBullet(bullet)` - Register projectile (Step 14)
 - `addFire(fire)` - Register fire area (Step 23)
-- `updateAll(deltaTime)` - Update all entities and handle collisions
+- `updateAll(deltaTime)` - Update all entities, handle bite proximity, and bullet collisions
 - `getOldestUnreanimatedCorpse()` - Select corpse for reanimation (Step 17)
 - `getEntityAt(x, y, radius)` - Test helper for finding nearby entities
 

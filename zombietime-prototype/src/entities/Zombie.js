@@ -23,10 +23,37 @@ export class Zombie extends Entity {
     this.isAlive = true;
     this.isBiting = false;
     this.biteTimer = 0;
+    this.biteTarget = null;
   }
 
   update(deltaTime, inputs) {
     if (!this.isAlive) {
+      return;
+    }
+
+    if (this.isBiting) {
+      this.biteTimer = Math.max(0, this.biteTimer - deltaTime);
+      this.velocityX = 0;
+      this.velocityY = 0;
+
+      if (this.biteTarget && this.biteTarget.isAlive) {
+        this.biteTarget.applyBiteDamage(CONSTANTS.BITE_DAMAGE_PER_SECOND * deltaTime);
+      }
+
+      if (this.biteTimer <= 0) {
+        this.finishBite();
+      }
+
+      if (!CONSTANTS.ZOMBIE_HEALTH_DECAY_DISABLED_DURING_BITE) {
+        this.health = Math.max(0, this.health - CONSTANTS.ZOMBIE_HEALTH_DECAY * deltaTime);
+      }
+
+      if (this.health <= 0) {
+        this.die();
+        return;
+      }
+
+      super.update();
       return;
     }
 
@@ -76,23 +103,82 @@ export class Zombie extends Entity {
   }
 
   bite(human) {
-    // This method will be implemented in Step 11
-    // - Start bite animation
-    // - Prevent movement
-    // - Deal damage to human
+    if (!this.isAlive || this.isBiting || !human || !human.isAlive) {
+      return;
+    }
+
+    human.registerBite(this);
+  }
+
+  resetBiteTimer(human) {
+    if (!this.isAlive) {
+      return;
+    }
+
+    this.isBiting = true;
+    this.biteTarget = human;
+    this.biteTimer = CONSTANTS.BITE_DURATION;
+    this.velocityX = 0;
+    this.velocityY = 0;
+  }
+
+  finishBite() {
+    const target = this.biteTarget;
+
+    this.isBiting = false;
+    this.biteTimer = 0;
+    this.biteTarget = null;
+    this.health = CONSTANTS.ZOMBIE_HEALTH_MAX;
+
+    if (target) {
+      target.resolveBite(this);
+    }
+  }
+
+  cancelBite(human) {
+    if (this.biteTarget && this.biteTarget !== human) {
+      return;
+    }
+
+    this.isBiting = false;
+    this.biteTimer = 0;
+    this.biteTarget = null;
   }
 
   takeDamage(amount) {
-    // This method will be implemented in Step 12
-    // - Reduce health
-    // - Check for death
+    if (!this.isAlive) {
+      return;
+    }
+
+    this.health = Math.max(0, this.health - amount);
+
+    if (this.health <= 0) {
+      this.die();
+    }
   }
 
   die() {
-    // This method will be implemented in Step 12
-    // - Mark as dead
-    // - Create corpse
-    // - Trigger reanimation
+    if (!this.isAlive) {
+      return;
+    }
+
+    this.isAlive = false;
+    this.velocityX = 0;
+    this.velocityY = 0;
+
+    if (this.biteTarget) {
+      this.biteTarget.removeBiter(this);
+      this.biteTarget = null;
+    }
+
+    this.isBiting = false;
+    this.biteTimer = 0;
+
+    if (this.sprite && this.sprite.setTint) {
+      this.sprite.setTint(0x4a4a4a);
+    }
+
+    console.log('Zombie died');
   }
 
   replay(action) {

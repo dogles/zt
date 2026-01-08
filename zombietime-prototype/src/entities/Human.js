@@ -6,6 +6,7 @@
 import { CONSTANTS } from '../constants.js';
 import Entity from './Entity.js';
 import Corpse from './Corpse.js';
+import Bullet from './Bullet.js';
 
 const HUMAN_COLORS = {
   civilian: 0x4aa3df,
@@ -15,6 +16,76 @@ const HUMAN_COLORS = {
   militia: 0x8b5a2b,
   bomber: 0xd9534f,
 };
+
+class RangedWeapon {
+  constructor({ cooldown, reloadTime, rounds, spread, pellets = 1, damage }) {
+    this.type = 'ranged';
+    this.cooldown = cooldown;
+    this.reloadTime = reloadTime;
+    this.rounds = rounds;
+    this.spread = spread;
+    this.pellets = pellets;
+    this.damage = damage;
+    this.cooldownRemaining = 0;
+    this.reloadRemaining = 0;
+    this.roundsRemaining = rounds;
+  }
+
+  update(deltaTime) {
+    this.cooldownRemaining = Math.max(0, this.cooldownRemaining - deltaTime);
+
+    if (this.reloadRemaining > 0) {
+      this.reloadRemaining = Math.max(0, this.reloadRemaining - deltaTime);
+      if (this.reloadRemaining === 0) {
+        this.roundsRemaining = this.rounds;
+      }
+    }
+  }
+
+  isReloading() {
+    return this.reloadRemaining > 0;
+  }
+
+  canFire() {
+    return this.cooldownRemaining === 0 && !this.isReloading() && this.roundsRemaining > 0;
+  }
+
+  consumeRound() {
+    if (this.roundsRemaining <= 0) {
+      return;
+    }
+
+    this.roundsRemaining -= 1;
+    this.cooldownRemaining = this.cooldown;
+
+    if (this.roundsRemaining === 0) {
+      this.reloadRemaining = this.reloadTime;
+    }
+  }
+}
+
+class MeleeWeapon {
+  constructor({ cooldown, damage, range, arc }) {
+    this.type = 'melee';
+    this.cooldown = cooldown;
+    this.damage = damage;
+    this.range = range;
+    this.arc = arc;
+    this.cooldownRemaining = 0;
+  }
+
+  update(deltaTime) {
+    this.cooldownRemaining = Math.max(0, this.cooldownRemaining - deltaTime);
+  }
+
+  canSwing() {
+    return this.cooldownRemaining === 0;
+  }
+
+  triggerSwing() {
+    this.cooldownRemaining = this.cooldown;
+  }
+}
 
 export class Human extends Entity {
   constructor(scene, x, y, options = {}) {
@@ -43,9 +114,13 @@ export class Human extends Entity {
     this.health = 100;
     this.isAlive = true;
     this.weapon = null; // Will be set based on type
+    this.hasThrownMolotov = false;
+    this.bitingZombies = new Set();
     this.patrolRoute = Array.isArray(patrolRoute) ? patrolRoute : null;
     this.currentWaypointIndex = 0;
     this.waypointThreshold = 8;
+
+    this.weapon = this.createWeapon(type);
   }
 
   update(deltaTime, zombies) {
@@ -53,57 +128,369 @@ export class Human extends Entity {
       return;
     }
 
-    if (this.patrolRoute && this.patrolRoute.length > 0) {
-      const target = this.patrolRoute[this.currentWaypointIndex];
-      const dx = target.x - this.x;
-      const dy = target.y - this.y;
-      const distance = Math.hypot(dx, dy);
+    if (this.weapon) {
+      this.weapon.update(deltaTime);
+    }
 
-      if (distance <= this.waypointThreshold) {
-        this.x = target.x;
-        this.y = target.y;
-        this.currentWaypointIndex =
-          (this.currentWaypointIndex + 1) % this.patrolRoute.length;
-        this.velocityX = 0;
-        this.velocityY = 0;
-      } else {
-        const targetAngle = Math.atan2(dy, dx);
-        const rotationSpeed = (CONSTANTS.HUMAN_ROTATION_SPEED * Math.PI) / 180;
-        const maxTurn = rotationSpeed * deltaTime;
-        const angleDiff = Math.atan2(
-          Math.sin(targetAngle - this.rotation),
-          Math.cos(targetAngle - this.rotation)
-        );
-
-        if (Math.abs(angleDiff) <= maxTurn) {
-          this.rotation = targetAngle;
-        } else {
-          this.rotation += Math.sign(angleDiff) * maxTurn;
-        }
-
-        this.rotation = Math.atan2(Math.sin(this.rotation), Math.cos(this.rotation));
-
-        const speed = CONSTANTS.HUMAN_PATROL_SPEED;
-        this.velocityX = Math.cos(this.rotation) * speed;
-        this.velocityY = Math.sin(this.rotation) * speed;
-
-        const step = speed * deltaTime;
-        const clampedStep = Math.min(step, distance);
-        this.x += Math.cos(this.rotation) * clampedStep;
-        this.y += Math.sin(this.rotation) * clampedStep;
-      }
-    } else {
+    if (this.bitingZombies.size > 0) {
+      this.applyBiteDamage(
+        CONSTANTS.BITE_DAMAGE_PER_SECOND * this.bitingZombies.size * deltaTime
+      );
       this.velocityX = 0;
       this.velocityY = 0;
+      super.update();
+      return;
+    }
+
+    if (this.weapon && this.weapon.isReloading && this.weapon.isReloading()) {
+      this.velocityX = 0;
+      this.velocityY = 0;
+      super.update();
+      return;
+    }
+
+    const detectionRadius = this.getDetectionRadius();
+    const target = detectionRadius ? this.findNearestZombie(zombies, detectionRadius) : null;
+    let handled = false;
+
+    if (this.type === 'civilian') {
+      if (target) {
+        this.fleeFrom(target, deltaTime);
+        handled = true;
+      }
+    } else if (this.type === 'bomber') {
+      if (!this.hasThrownMolotov && target) {
+        this.throwMolotov(target);
+        this.hasThrownMolotov = true;
+      }
+
+      if (target) {
+        this.fleeFrom(target, deltaTime);
+        handled = true;
+      }
+    } else if (this.weapon && this.weapon.type === 'melee') {
+      if (target) {
+        handled = this.handleMelee(target, deltaTime);
+      }
+    } else if (this.weapon && this.weapon.type === 'ranged') {
+      if (target) {
+        handled = this.handleRanged(target, deltaTime);
+      }
+    }
+
+    if (!handled) {
+      this.patrol(deltaTime);
     }
 
     super.update();
   }
 
   attack(target) {
-    // This method will be implemented in Step 13
-    // - Fire weapon at target
-    // - Apply cooldown
+    if (!this.weapon || !target || !target.isAlive) {
+      return;
+    }
+
+    if (this.weapon.type === 'melee') {
+      if (!this.weapon.canSwing()) {
+        return;
+      }
+
+      const dx = target.x - this.x;
+      const dy = target.y - this.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > this.weapon.range) {
+        return;
+      }
+
+      const targetAngle = Math.atan2(dy, dx);
+      const arcRadians = (this.weapon.arc * Math.PI) / 180;
+      const angleDiff = Math.atan2(
+        Math.sin(targetAngle - this.rotation),
+        Math.cos(targetAngle - this.rotation)
+      );
+      if (Math.abs(angleDiff) > arcRadians / 2) {
+        return;
+      }
+
+      target.takeDamage(this.weapon.damage);
+      this.weapon.triggerSwing();
+      return;
+    }
+
+    if (this.weapon.type === 'ranged') {
+      if (!this.weapon.canFire()) {
+        return;
+      }
+
+      const baseAngle = Math.atan2(target.y - this.y, target.x - this.x);
+      const pellets = this.weapon.pellets || 1;
+
+      for (let i = 0; i < pellets; i += 1) {
+        const spread = (this.getRandom() * 2 - 1) * this.weapon.spread;
+        const angle = baseAngle + spread;
+        this.spawnBullet(angle, CONSTANTS.BULLET_SPEED, this.weapon.damage);
+      }
+
+      this.weapon.consumeRound();
+    }
+  }
+
+  createWeapon(type) {
+    switch (type) {
+      case 'police':
+        return new RangedWeapon({
+          cooldown: CONSTANTS.POLICE_PISTOL_COOLDOWN,
+          reloadTime: CONSTANTS.POLICE_PISTOL_RELOAD_TIME,
+          rounds: CONSTANTS.POLICE_PISTOL_ROUNDS,
+          spread: CONSTANTS.POLICE_PISTOL_SPREAD,
+          damage: CONSTANTS.BULLET_DAMAGE,
+        });
+      case 'swat':
+        return new RangedWeapon({
+          cooldown: CONSTANTS.SWAT_SHOTGUN_COOLDOWN,
+          reloadTime: CONSTANTS.SWAT_SHOTGUN_RELOAD_TIME,
+          rounds: CONSTANTS.SWAT_SHOTGUN_ROUNDS,
+          spread: CONSTANTS.SWAT_SHOTGUN_SPREAD,
+          pellets: CONSTANTS.SWAT_SHOTGUN_PELLETS_PER_SHOT,
+          damage: CONSTANTS.BULLET_DAMAGE,
+        });
+      case 'spec-ops':
+        return new RangedWeapon({
+          cooldown: CONSTANTS.SPEC_OPS_RIFLE_COOLDOWN,
+          reloadTime: CONSTANTS.SPEC_OPS_RIFLE_RELOAD_TIME,
+          rounds: CONSTANTS.SPEC_OPS_RIFLE_ROUNDS,
+          spread: CONSTANTS.SPEC_OPS_RIFLE_SPREAD,
+          damage: CONSTANTS.BULLET_DAMAGE,
+        });
+      case 'militia':
+        return new MeleeWeapon({
+          cooldown: CONSTANTS.MELEE_COOLDOWN,
+          damage: CONSTANTS.MELEE_DAMAGE,
+          range: CONSTANTS.MELEE_DAMAGE_RANGE,
+          arc: CONSTANTS.MELEE_DAMAGE_ARC,
+        });
+      default:
+        return null;
+    }
+  }
+
+  getDetectionRadius() {
+    switch (this.type) {
+      case 'civilian':
+        return CONSTANTS.CIVILIAN_FLEE_DETECTION_RADIUS;
+      case 'police':
+        return CONSTANTS.POLICE_DETECT_RADIUS;
+      case 'swat':
+        return CONSTANTS.SWAT_DETECT_RADIUS;
+      case 'spec-ops':
+        return CONSTANTS.SPEC_OPS_DETECT_RADIUS;
+      case 'militia':
+        return CONSTANTS.MILITIA_DETECT_RADIUS;
+      case 'bomber':
+        return CONSTANTS.BOMBER_DETECT_RADIUS;
+      default:
+        return CONSTANTS.CIVILIAN_FLEE_DETECTION_RADIUS;
+    }
+  }
+
+  getRandom() {
+    if (this.scene && typeof this.scene.rng === 'function') {
+      return this.scene.rng();
+    }
+
+    return Math.random();
+  }
+
+  isTargetVisible(target) {
+    if (!target || !target.isAlive) {
+      return false;
+    }
+
+    const mapManager = this.scene?.mapManager;
+    if (mapManager && typeof mapManager.isBlocked === 'function') {
+      return !mapManager.isBlocked(this.x, this.y, target.x, target.y);
+    }
+
+    return true;
+  }
+
+  findNearestZombie(zombies, radius) {
+    if (!Array.isArray(zombies)) {
+      return null;
+    }
+
+    let nearest = null;
+    let nearestDistance = Infinity;
+
+    for (const zombie of zombies) {
+      if (!zombie || !zombie.isAlive) {
+        continue;
+      }
+
+      const dx = zombie.x - this.x;
+      const dy = zombie.y - this.y;
+      const distance = Math.hypot(dx, dy);
+
+      if (distance <= radius && distance < nearestDistance && this.isTargetVisible(zombie)) {
+        nearest = zombie;
+        nearestDistance = distance;
+      }
+    }
+
+    return nearest;
+  }
+
+  turnToward(targetAngle, deltaTime) {
+    const rotationSpeed = (CONSTANTS.HUMAN_ROTATION_SPEED * Math.PI) / 180;
+    const maxTurn = rotationSpeed * deltaTime;
+    const angleDiff = Math.atan2(
+      Math.sin(targetAngle - this.rotation),
+      Math.cos(targetAngle - this.rotation)
+    );
+
+    if (Math.abs(angleDiff) <= maxTurn) {
+      this.rotation = targetAngle;
+    } else {
+      this.rotation += Math.sign(angleDiff) * maxTurn;
+    }
+
+    this.rotation = Math.atan2(Math.sin(this.rotation), Math.cos(this.rotation));
+  }
+
+  moveForward(speed, deltaTime) {
+    this.velocityX = Math.cos(this.rotation) * speed;
+    this.velocityY = Math.sin(this.rotation) * speed;
+    this.x += this.velocityX * deltaTime;
+    this.y += this.velocityY * deltaTime;
+  }
+
+  patrol(deltaTime) {
+    if (!this.patrolRoute || this.patrolRoute.length === 0) {
+      this.velocityX = 0;
+      this.velocityY = 0;
+      return;
+    }
+
+    const target = this.patrolRoute[this.currentWaypointIndex];
+    const dx = target.x - this.x;
+    const dy = target.y - this.y;
+    const distance = Math.hypot(dx, dy);
+
+    if (distance <= this.waypointThreshold) {
+      this.x = target.x;
+      this.y = target.y;
+      this.currentWaypointIndex =
+        (this.currentWaypointIndex + 1) % this.patrolRoute.length;
+      this.velocityX = 0;
+      this.velocityY = 0;
+      return;
+    }
+
+    const targetAngle = Math.atan2(dy, dx);
+    this.turnToward(targetAngle, deltaTime);
+
+    const speed = CONSTANTS.HUMAN_PATROL_SPEED;
+    this.velocityX = Math.cos(this.rotation) * speed;
+    this.velocityY = Math.sin(this.rotation) * speed;
+
+    const step = speed * deltaTime;
+    const clampedStep = Math.min(step, distance);
+    this.x += Math.cos(this.rotation) * clampedStep;
+    this.y += Math.sin(this.rotation) * clampedStep;
+  }
+
+  fleeFrom(target, deltaTime) {
+    const angle = Math.atan2(this.y - target.y, this.x - target.x);
+    this.turnToward(angle, deltaTime);
+    this.moveForward(CONSTANTS.HUMAN_FLEE_SPEED, deltaTime);
+  }
+
+  handleRanged(target, deltaTime) {
+    const targetAngle = Math.atan2(target.y - this.y, target.x - this.x);
+    this.turnToward(targetAngle, deltaTime);
+    this.velocityX = 0;
+    this.velocityY = 0;
+    this.attack(target);
+    return true;
+  }
+
+  handleMelee(target, deltaTime) {
+    const targetAngle = Math.atan2(target.y - this.y, target.x - this.x);
+    const distance = Math.hypot(target.x - this.x, target.y - this.y);
+
+    this.turnToward(targetAngle, deltaTime);
+
+    if (distance <= CONSTANTS.MELEE_DAMAGE_RANGE) {
+      this.velocityX = 0;
+      this.velocityY = 0;
+      this.attack(target);
+    } else {
+      this.moveForward(CONSTANTS.HUMAN_PATROL_SPEED, deltaTime);
+    }
+
+    return true;
+  }
+
+  spawnBullet(angle, speed, damage, kind = 'bullet') {
+    if (!this.scene || !this.scene.entityManager) {
+      return;
+    }
+
+    const vx = Math.cos(angle) * speed;
+    const vy = Math.sin(angle) * speed;
+    const bullet = new Bullet(this.scene, this.x, this.y, vx, vy, damage, {
+      owner: this,
+      kind,
+    });
+    this.scene.entityManager.addBullet(bullet);
+  }
+
+  throwMolotov(target) {
+    const angle = Math.atan2(target.y - this.y, target.x - this.x);
+    this.spawnBullet(angle, CONSTANTS.BULLET_SPEED, CONSTANTS.BULLET_DAMAGE, 'molotov');
+  }
+
+  applyBiteDamage(amount) {
+    this.health = Math.max(0, this.health - amount);
+  }
+
+  registerBite(zombie) {
+    if (!this.isAlive || !zombie) {
+      return;
+    }
+
+    this.bitingZombies.add(zombie);
+
+    for (const biter of this.bitingZombies) {
+      if (biter && biter.resetBiteTimer) {
+        biter.resetBiteTimer(this);
+      }
+    }
+  }
+
+  resolveBite(zombie) {
+    if (!this.isAlive) {
+      return;
+    }
+
+    this.bitingZombies.delete(zombie);
+
+    if (this.bitingZombies.size === 0) {
+      this.die();
+    }
+  }
+
+  removeBiter(zombie) {
+    this.bitingZombies.delete(zombie);
+  }
+
+  clearBites() {
+    for (const zombie of this.bitingZombies) {
+      if (zombie && zombie.cancelBite) {
+        zombie.cancelBite(this);
+      }
+    }
+    this.bitingZombies.clear();
   }
 
   takeDamage(amount) {
@@ -123,6 +510,7 @@ export class Human extends Entity {
       return;
     }
 
+    this.clearBites();
     this.isAlive = false;
     this.velocityX = 0;
     this.velocityY = 0;

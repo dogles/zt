@@ -3,6 +3,8 @@
  * Manages all game entities (zombies, humans, corpses, bullets, etc.)
  */
 
+import { CONSTANTS } from '../constants.js';
+
 export class EntityManager {
   constructor(scene) {
     this.scene = scene;
@@ -32,8 +34,11 @@ export class EntityManager {
   }
 
   addBullet(bullet) {
-    // This method will be implemented in Step 14
-    // - Add bullet to list
+    if (!bullet) {
+      return;
+    }
+
+    this.bullets.push(bullet);
   }
 
   addFire(fire) {
@@ -50,6 +55,9 @@ export class EntityManager {
     for (const human of this.humans) {
       human.update(deltaTime, this.zombies);
     }
+
+    this.handleBiteCollisions();
+    this.updateBullets(deltaTime);
   }
 
   getOldestUnreanimatedCorpse() {
@@ -60,6 +68,75 @@ export class EntityManager {
   getEntityAt(x, y, radius = 10) {
     // This method will be implemented for testing
     // - Return entity at approximate location
+  }
+
+  handleBiteCollisions() {
+    for (const zombie of this.zombies) {
+      if (!zombie || !zombie.isAlive || zombie.isBiting) {
+        continue;
+      }
+
+      for (const human of this.humans) {
+        if (!human || !human.isAlive) {
+          continue;
+        }
+
+        const dx = human.x - zombie.x;
+        const dy = human.y - zombie.y;
+        const distanceSq = dx * dx + dy * dy;
+        if (distanceSq <= CONSTANTS.BITE_RANGE * CONSTANTS.BITE_RANGE) {
+          zombie.bite(human);
+          break;
+        }
+      }
+    }
+  }
+
+  updateBullets(deltaTime) {
+    for (const bullet of this.bullets) {
+      bullet.update(deltaTime);
+
+      if (!bullet.isActive) {
+        continue;
+      }
+
+      const hitTarget = this.findBulletTarget(bullet);
+      if (hitTarget) {
+        bullet.onHit(hitTarget);
+      }
+    }
+
+    this.bullets = this.bullets.filter((bullet) => bullet.isActive);
+  }
+
+  findBulletTarget(bullet) {
+    const targets = [...this.zombies, ...this.humans];
+
+    for (const target of targets) {
+      if (!target || !target.isAlive || target === bullet.owner) {
+        continue;
+      }
+
+      if (this.isBulletColliding(bullet, target)) {
+        return target;
+      }
+    }
+
+    return null;
+  }
+
+  isBulletColliding(bullet, target) {
+    const bulletRadius = bullet.sprite?.displayWidth
+      ? bullet.sprite.displayWidth / 2
+      : 2;
+    const targetRadius = target.sprite?.displayWidth
+      ? target.sprite.displayWidth / 2
+      : 8;
+    const dx = target.x - bullet.x;
+    const dy = target.y - bullet.y;
+    const radius = bulletRadius + targetRadius;
+
+    return dx * dx + dy * dy <= radius * radius;
   }
 }
 

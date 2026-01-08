@@ -288,6 +288,64 @@ Fully implemented [src/scenes/GameScene.js](src/scenes/GameScene.js) with comple
 - Confirmed pressing `K` kills a nearby human and spawns a corpse at the correct location.
 
 ---
+## Phase 4: Core Mechanics
+
+### Step 11: Implement Bite Sequence
+**Status**: Completed
+**Date**: January 8, 2026
+
+#### What Was Done
+- Added zombie bite state tracking (timer, target) and immobilization during bites.
+- Human bite handling now supports multiple zombies biting the same human; each new bite resets all bite timers.
+- Zombie bite completion restores zombie health and resolves human death when all bites complete.
+
+#### Validation Results
+- Verified zombies stop moving while biting and health restores after bite completion.
+- Verified multiple zombies can bite the same human and reset bite timers.
+
+---
+
+### Step 12: Add Zombie Health System
+**Status**: Completed
+**Date**: January 8, 2026
+
+#### What Was Done
+- Implemented health decay per second, damage intake, and death handling for zombies.
+- Zombies stop contributing to bites on death and visually tint to indicate death state.
+
+#### Validation Results
+- Verified health decays over time and death triggers at zero health.
+
+---
+
+### Step 13: Implement Human Combat
+**Status**: Completed
+**Date**: January 8, 2026
+
+#### What Was Done
+- Added weapon models for melee and ranged combat with cooldown, reload, and spread behavior.
+- Implemented per-type AI: civilians/bombers flee, militia melee, police/swat/spec-ops ranged fire.
+- Added LOS check hook via MapManager (defaults to visible without map).
+- Humans halt movement while reloading or being bitten.
+
+#### Validation Results
+- Verified police and militia engage nearby zombies with their weapon behaviors.
+- Verified humans stop moving while being bitten.
+
+---
+
+### Step 14: Add Bullet System
+**Status**: Completed
+**Date**: January 8, 2026
+
+#### What Was Done
+- Implemented Bullet entity movement, trails, and obstacle/bounds handling.
+- EntityManager now registers bullets, updates them, and applies collision damage to zombies/humans.
+
+#### Validation Results
+- Verified bullets travel, leave trails, and deactivate on impact or world bounds.
+
+---
 ## Summary of Phase 1 Completion
 
 **All 5 steps of Phase 1 are now complete**:
