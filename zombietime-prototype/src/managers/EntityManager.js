@@ -15,9 +15,11 @@ export class EntityManager {
   }
 
   addZombie(zombie) {
-    // This method will be implemented in Step 8
-    // - Add zombie to list
-    // - Set as player zombie if first
+    this.zombies.push(zombie);
+
+    if (!this.playerZombie) {
+      this.playerZombie = zombie;
+    }
   }
 
   addHuman(human) {
@@ -41,11 +43,11 @@ export class EntityManager {
     // - Add fire to list
   }
 
-  updateAll(deltaTime) {
-    // This method will be implemented throughout implementation
-    // - Update all entities
-    // - Handle collisions
-    // - Remove dead entities
+  updateAll(deltaTime, inputs) {
+    for (const zombie of this.zombies) {
+      const inputSource = zombie === this.playerZombie ? inputs : null;
+      zombie.update(deltaTime, inputSource);
+    }
   }
 
   getOldestUnreanimatedCorpse() {

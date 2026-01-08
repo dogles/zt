@@ -1,4 +1,4 @@
-# ZOMBIETIME Development Progress
+﻿# ZOMBIETIME Development Progress
 
 ## Phase 1: Project Setup and Basic Structure
 
@@ -205,6 +205,56 @@ Fully implemented [src/scenes/GameScene.js](src/scenes/GameScene.js) with comple
 
 ---
 
+## Phase 2: Entity System Foundation
+
+### Step 6: Set Up Input Handling
+**Status**: Completed
+**Date**: January 8, 2026
+
+#### What Was Done
+- Implemented InputHandler to track mouse world position, mouse button state, and keyboard states.
+- Added throttled input logging for mouse movement/button changes to aid validation.
+- Implemented `getMouseAngle` and `isRunning` helpers for player control.
+
+#### Validation Results
+- Verified mouse position logging updates while moving the cursor.
+- Verified mouse button state changes are reported.
+
+---
+
+### Step 7: Create Base Entity Class
+**Status**: Completed
+**Date**: January 8, 2026
+
+#### What Was Done
+- Added `src/entities/Entity.js` as a reusable base class.
+- Generates placeholder textures on demand and creates sprites for entities.
+- Provides shared update/destroy helpers to keep sprite state in sync.
+
+#### Validation Results
+- Base entity renders placeholder sprite without errors.
+
+---
+
+### Step 8: Implement Zombie Entity
+**Status**: Completed
+**Date**: January 8, 2026
+
+#### What Was Done
+- Zombie now extends Entity and moves forward each frame at ZOMBIE_SPEED.
+- Rotation turns toward mouse at ZOMBIE_ROTATION_SPEED with reduced turning while running.
+- Added run speed multiplier while mouse button is held.
+- Health decay applied each update until death (die remains stub for Step 12).
+- EntityManager now updates zombies each frame and tracks the player zombie.
+- GameScene now initializes InputHandler and EntityManager, spawns the first zombie, and follows it with the camera.
+- Added WORLD_WIDTH/WORLD_HEIGHT constants and a repeating floor tile to verify camera movement.
+
+#### Validation Results
+- Confirmed zombie moves forward and rotates toward mouse.
+- Confirmed run speed and rotation changes while mouse button held.
+- Confirmed camera follow is visible with the floor tile.
+
+---
 ## Summary of Phase 1 Completion
 
 **All 5 steps of Phase 1 are now complete**:
@@ -218,13 +268,13 @@ Fully implemented [src/scenes/GameScene.js](src/scenes/GameScene.js) with comple
 - Game successfully initializes at 800x600 resolution
 - Matter.js physics engine ready for entity interactions
 - Foundation ready for Steps 6-10 (entity system and basic mechanics)
+- Input handling and base entity system implemented (Steps 6-7)
+- Player zombie movement, running, and camera follow implemented (Step 8)
 - All code well-documented for future developers
 - Console logging enables easy validation of each component
 
 **Next Phase**: 
-**Steps 6-10** will focus on:
-- InputHandler implementation (Step 6)
-- Zombie movement and rotation (Step 8)
+**Steps 9-10** will focus on:
 - Human entities and basic AI (Step 9)
 - Corpse system for reanimation (Step 10)
 

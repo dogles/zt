@@ -7,10 +7,13 @@ export const CONSTANTS = {
   // Game world and rendering
   CANVAS_WIDTH: 800,
   CANVAS_HEIGHT: 600,
+  WORLD_WIDTH: 2000,
+  WORLD_HEIGHT: 2000,
   PHYSICS_ENGINE: 'matter', // Using Matter.js for advanced collision and raycasting
 
   // Zombie mechanics
   ZOMBIE_SPEED: 100, // pixels/second
+  ZOMBIE_RUN_SPEED_MULTIPLIER: 1.5,
   ZOMBIE_ROTATION_SPEED: 180, // degrees/second
   ZOMBIE_RUNNING_ROTATION_REDUCTION: 0.6, // rotation speed multiplier when running
   ZOMBIE_HEALTH_MAX: 100,

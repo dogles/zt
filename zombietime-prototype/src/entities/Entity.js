@@ -1,0 +1,56 @@
+/**
+ * Base Entity Class
+ * Provides shared position, rotation, and sprite handling.
+ */
+
+export class Entity {
+  constructor(scene, x, y, options = {}) {
+    const {
+      textureKey = 'entity-placeholder',
+      width = 16,
+      height = 16,
+      color = 0xffffff,
+      rotation = 0,
+    } = options;
+
+    this.scene = scene;
+    this.x = x;
+    this.y = y;
+    this.rotation = rotation;
+
+    Entity.ensurePlaceholderTexture(scene, textureKey, width, height, color);
+    this.sprite = scene.add.sprite(x, y, textureKey);
+    this.sprite.setOrigin(0.5, 0.5);
+    this.sprite.setRotation(this.rotation);
+  }
+
+  static ensurePlaceholderTexture(scene, key, width, height, color) {
+    if (scene.textures.exists(key)) {
+      return;
+    }
+
+    const graphics = scene.make.graphics({ x: 0, y: 0, add: false });
+    graphics.fillStyle(color, 1);
+    graphics.fillRect(0, 0, width, height);
+    graphics.generateTexture(key, width, height);
+    graphics.destroy();
+  }
+
+  update() {
+    if (!this.sprite) {
+      return;
+    }
+
+    this.sprite.setPosition(this.x, this.y);
+    this.sprite.setRotation(this.rotation);
+  }
+
+  destroy() {
+    if (this.sprite) {
+      this.sprite.destroy();
+      this.sprite = null;
+    }
+  }
+}
+
+export default Entity;

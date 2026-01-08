@@ -7,27 +7,36 @@ ZOMBIETIME is a 2D top-down zombie infection game built with Phaser.js 3 and Mat
 
 ```
 zombietime-prototype/
-├── index.html                 # Vite entry point
-├── package.json              # Dependencies (Phaser, Matter.js, seedrandom)
-├── vite.config.js            # Vite bundler configuration
-└── src/
-    ├── main.js               # Game initialization (Step 4)
-    ├── constants.js          # All tunable game parameters
-    ├── scenes/
-    │   └── GameScene.js      # Main Phaser scene (Step 5+)
-    ├── entities/
-    │   ├── Zombie.js         # Player-controlled zombie
-    │   ├── Human.js          # NPC humans (6 types)
-    │   ├── Corpse.js         # Dead human (reanimatable)
-    │   ├── Bullet.js         # Projectile
-    │   └── Fire.js           # Molotov fire area
-    ├── managers/
-    │   ├── EntityManager.js  # Manages all game entities
-    │   ├── InputHandler.js   # Mouse/keyboard input
-    │   ├── SimulationManager.js  # Time rewind & snapshots
-    │   └── MapManager.js     # Procedural generation & fog
-    └── assets/               # Placeholder graphics (empty)
+|-- index.html                 # Vite entry point
+|-- package.json              # Dependencies (Phaser, Matter.js, seedrandom)
+|-- vite.config.js            # Vite bundler configuration
+`-- src/
+    |-- main.js               # Game initialization (Step 4)
+    |-- constants.js          # All tunable game parameters
+    |-- scenes/
+    |   `-- GameScene.js      # Main Phaser scene (Step 5+)
+    |-- entities/
+    |   |-- Entity.js         # Base entity class for shared sprite handling
+    |   |-- Zombie.js         # Player-controlled zombie
+    |   |-- Human.js          # NPC humans (6 types)
+    |   |-- Corpse.js         # Dead human (reanimatable)
+    |   |-- Bullet.js         # Projectile
+    |   `-- Fire.js           # Molotov fire area
+    |-- managers/
+    |   |-- EntityManager.js  # Manages all game entities
+    |   |-- InputHandler.js   # Mouse/keyboard input
+    |   |-- SimulationManager.js  # Time rewind & snapshots
+    |   `-- MapManager.js     # Procedural generation & fog
+    `-- assets/               # Placeholder graphics (empty)
 ```
+
+## Recent Implementation Notes (Steps 6-8)
+- `src/entities/Entity.js`: Base entity that builds placeholder textures on demand, creates sprites, and syncs position/rotation in `update()`.
+- `src/entities/Zombie.js`: Player zombie movement uses forward motion, mouse-driven rotation, and a run speed multiplier while the mouse is held; health decays each update.
+- `src/managers/InputHandler.js`: Tracks mouse world position via the camera, button state, and keyboard state; exposes `getMouseAngle` and `isRunning`, with throttled input logging.
+- `src/managers/EntityManager.js`: Stores zombies and assigns the first as `playerZombie`; `updateAll` updates the player zombie using input each frame.
+- `src/scenes/GameScene.js`: Uses WORLD_WIDTH/WORLD_HEIGHT for bounds, creates a repeating floor tile for visual movement, initializes managers, spawns the player zombie, and starts camera follow.
+- `src/constants.js`: Adds WORLD_WIDTH/WORLD_HEIGHT and ZOMBIE_RUN_SPEED_MULTIPLIER for world sizing and run speed tuning.
 
 ## Core Classes
 
@@ -35,7 +44,7 @@ zombietime-prototype/
 
 #### src/main.js
 **Purpose**: Game entry point and Phaser initialization
-**Status**: ✅ Implemented (Step 4)
+**Status**: Implemented (Step 4)
 **Responsibilities**:
 - Load CONSTANTS from constants.js
 - Create Phaser game configuration object with:
@@ -60,12 +69,12 @@ zombietime-prototype/
 
 #### src/scenes/GameScene.js
 **Purpose**: Main Phaser scene managing game world, camera, and entity lifecycle
-**Status**: ✅ Implemented (Step 5)
+**Status**: Implemented (Step 5)
 **Responsibilities**:
 - Implement Phaser scene lifecycle (preload, create, update)
 - Manage Matter.js world setup and bounds
 - Coordinate all manager initialization (Steps 6-20)
-- Handle game loop (input → update → collision → render)
+- Handle game loop (input -> update -> collision -> render)
 - Provide debug keybinds for development
 
 **Key Methods**:
@@ -89,7 +98,7 @@ zombietime-prototype/
 
 #### Zombie.js
 **Purpose**: Represents a player-controlled zombie
-**Status**: 🔄 Stub (Implementation starts Step 8)
+**Status**: Stub (Implementation starts Step 8)
 **Responsibilities**:
 - Store zombie state (position, rotation, velocity, health)
 - Update movement logic (forward + rotation toward mouse)
@@ -129,7 +138,7 @@ zombietime-prototype/
 
 #### Human.js
 **Purpose**: Base class for all NPC humans with AI behaviors
-**Status**: 🔄 Stub (Implementation starts Step 9)
+**Status**: Stub (Implementation starts Step 9)
 **Responsibilities**:
 - Store human state (position, rotation, velocity, health, type, weapon)
 - Implement AI behaviors specific to human type
@@ -176,7 +185,7 @@ zombietime-prototype/
 
 #### Corpse.js
 **Purpose**: Represents a dead human that can be reanimated into a zombie
-**Status**: 🔄 Stub (Implementation starts Step 10)
+**Status**: Stub (Implementation starts Step 10)
 **Responsibilities**:
 - Store corpse state (position, original human type)
 - Track creation time for reanimation ordering
@@ -213,7 +222,7 @@ zombietime-prototype/
 
 #### Bullet.js
 **Purpose**: Projectile fired by human ranged weapons
-**Status**: 🔄 Stub (Implementation starts Step 14)
+**Status**: Stub (Implementation starts Step 14)
 **Responsibilities**:
 - Travel in straight line at BULLET_SPEED
 - Leave visual trail of particles
@@ -256,7 +265,7 @@ zombietime-prototype/
 
 #### Fire.js
 **Purpose**: Area effect from Molotov weapons
-**Status**: 🔄 Stub (Implementation starts Step 23)
+**Status**: Stub (Implementation starts Step 23)
 **Responsibilities**:
 - Burn in a radius for fixed duration
 - Deal damage to entities in radius each frame
@@ -299,7 +308,7 @@ zombietime-prototype/
 
 #### EntityManager.js
 **Purpose**: Central registry and controller for all game entities
-**Status**: 🔄 Stub (Implementation starts Step 8)
+**Status**: Stub (Implementation starts Step 8)
 **Responsibilities**:
 - Maintain lists of all active entities (zombies, humans, corpses, bullets, fires)
 - Register/deregister entities as they're created/destroyed
@@ -347,7 +356,7 @@ zombietime-prototype/
 
 #### InputHandler.js
 **Purpose**: Capture and manage player input
-**Status**: 🔄 Stub (Implementation starts Step 6)
+**Status**: Stub (Implementation starts Step 6)
 **Responsibilities**:
 - Poll mouse position continuously
 - Track mouse button press/release
@@ -383,7 +392,7 @@ zombietime-prototype/
 
 #### SimulationManager.js
 **Purpose**: Manage game state snapshots and time rewinding
-**Status**: 🔄 Stub (Implementation starts Step 15)
+**Status**: Stub (Implementation starts Step 15)
 **Responsibilities**:
 - Record full game state snapshots at SNAPSHOT_INTERVAL (0.1s)
 - Store snapshots in ordered array with timestamps
@@ -449,7 +458,7 @@ zombietime-prototype/
 
 #### MapManager.js
 **Purpose**: Generate procedural maps and manage fog of war
-**Status**: 🔄 Stub (Implementation starts Step 19)
+**Status**: Stub (Implementation starts Step 19)
 **Responsibilities**:
 - Procedurally generate buildings and obstacles with collision
 - Create and manage fog-of-war visibility system
@@ -506,7 +515,7 @@ zombietime-prototype/
 ### Constants File (src/constants.js)
 
 **Purpose**: Centralized configuration for all tunable game parameters
-**Status**: ✅ Implemented (Step 3)
+**Status**: Implemented (Step 3)
 **Responsibilities**:
 - Store all numerical parameters for game balance
 - Enable rapid prototyping iteration
@@ -515,14 +524,14 @@ zombietime-prototype/
 
 **Configuration Sections**:
 1. **World & Rendering** (canvas size 800x600, physics engine matter.js)
-2. **Zombie Mechanics** (speed 100px/s, rotation 180°/s, health 100)
+2. **Zombie Mechanics** (speed 100px/s, rotation 180 deg/s, health 100)
 3. **Bite Mechanics** (0.5s duration, 20 dps damage)
 4. **Rewind Mechanics** (4x speed, 0.1s snapshot interval)
 5. **Fog of War** (150px visibility radius, persists across rewind)
-6. **Human Mechanics** (rotation 180°/s, patrol 50px/s, flee 80px/s)
+6. **Human Mechanics** (rotation 180 deg/s, patrol 50px/s, flee 80px/s)
 7. **Bullets & Weapons** (500px/s speed, 0.5s trail fade)
 8. **Individual Weapon Stats**:
-   - Melee: 0.5s cooldown, 30px range, 90° arc
+   - Melee: 0.5s cooldown, 30px range, 90 deg arc
    - Police Pistol: 0.2s cooldown, 6 rounds, 1s reload, 0.1 spread
    - SWAT Shotgun: 0.3s cooldown, 2 rounds, 2s reload, 4 pellets, 0.2 spread
    - Spec-Ops Rifle: 0.1s cooldown, 20 rounds, 3s reload, 0.05 spread
@@ -723,7 +732,7 @@ const speed = CONSTANTS.ZOMBIE_SPEED;  // 100
 3. **Bite Mechanics** (duration, damage rate)
 4. **Rewind Mechanics** (speed multiplier, snapshot interval)
 5. **Fog of War** (visibility radius, persistence)
-6. **Human Mechanics** (rotation speed, patrol/flee speeds)
+6. **Human Mechanics** (rotation 180 deg/s, patrol 50px/s, flee 80px/s)
 7. **Bullets & Weapons** (speeds, trails, cooldowns, ammunition)
 8. **Individual Weapon Stats** (pistol, shotgun, rifle, melee, molotov)
 9. **AI Detection Radii** (different for each human type)
@@ -737,12 +746,12 @@ const speed = CONSTANTS.ZOMBIE_SPEED;  // 100
 ## Data Flow
 
 ### Game Loop
-1. **Input** → InputHandler polls mouse/keyboard
-2. **Update** → All entities update position, health, AI
-3. **Collision** → EntityManager detects overlaps and dispatches callbacks
-4. **Snapshot** → SimulationManager records state every 0.1s
-5. **Render** → Phaser renders all sprites
-6. **Rewind Check** → If player zombie dead and corpses available, trigger rewind
+1. **Input** -> InputHandler polls mouse/keyboard
+2. **Update** -> All entities update position, health, AI
+3. **Collision** -> EntityManager detects overlaps and dispatches callbacks
+4. **Snapshot** -> SimulationManager records state every 0.1s
+5. **Render** -> Phaser renders all sprites
+6. **Rewind Check** -> If player zombie dead and corpses available, trigger rewind
 
 ### Rewind Sequence
 1. Player's zombie dies
@@ -806,3 +815,8 @@ Matter.js handles:
 3. **State Snapshots**: Immutable snapshots enable rewind without complex undo
 4. **Deterministic Simulation**: Fixed RNG seed ensures replay consistency
 5. **Stub Methods**: All methods include comments indicating implementation step for clarity
+
+
+
+
+
