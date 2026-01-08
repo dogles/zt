@@ -249,10 +249,43 @@ Fully implemented [src/scenes/GameScene.js](src/scenes/GameScene.js) with comple
 - GameScene now initializes InputHandler and EntityManager, spawns the first zombie, and follows it with the camera.
 - Added WORLD_WIDTH/WORLD_HEIGHT constants and a repeating floor tile to verify camera movement.
 
+  #### Validation Results
+  - Confirmed zombie moves forward and rotates toward mouse.
+  - Confirmed run speed and rotation changes while mouse button held.
+  - Confirmed camera follow is visible with the floor tile.
+  
+  ---
+  
+### Step 9: Implement Human Entity
+**Status**: Completed
+**Date**: January 8, 2026
+
+#### What Was Done
+- Implemented Human as an Entity with placeholder coloring by type and optional patrol routes.
+- Added basic patrol AI that rotates toward waypoints at HUMAN_ROTATION_SPEED and moves at HUMAN_PATROL_SPEED.
+- Switched Human and Zombie sprites to Matter bodies (sensor) to support overlap detection.
+- EntityManager now stores humans and updates them each frame.
+- GameScene spawns a civilian and two patrolling humans for validation.
+- Added temporary collision logging for zombie-human overlaps to verify detection correctness (removed after validation).
+- Extended Entity to optionally create Matter-backed sprites for future collision work.
+
 #### Validation Results
-- Confirmed zombie moves forward and rotates toward mouse.
-- Confirmed run speed and rotation changes while mouse button held.
-- Confirmed camera follow is visible with the floor tile.
+- Confirmed humans spawn and patrol their routes.
+- Confirmed overlap detection by observing logs during validation.
+
+---
+### Step 10: Add Corpse Entity
+**Status**: Completed
+**Date**: January 8, 2026
+
+#### What Was Done
+- Implemented Corpse as an Entity with placeholder coloring per human type and a static Matter sensor body.
+- Human death now spawns a corpse, marks the human as dead, and removes the human sprite.
+- EntityManager stores corpses and keeps them ordered by creation time for future reanimation logic.
+- Added a debug `K` key to kill the nearest human to validate corpse spawning.
+
+#### Validation Results
+- Confirmed pressing `K` kills a nearby human and spawns a corpse at the correct location.
 
 ---
 ## Summary of Phase 1 Completion
@@ -264,17 +297,18 @@ Fully implemented [src/scenes/GameScene.js](src/scenes/GameScene.js) with comple
 - ✅ Step 4: Phaser game configuration with Matter.js
 - ✅ Step 5: GameScene implementation complete
 
-**Current State**:
-- Game successfully initializes at 800x600 resolution
-- Matter.js physics engine ready for entity interactions
-- Foundation ready for Steps 6-10 (entity system and basic mechanics)
-- Input handling and base entity system implemented (Steps 6-7)
-- Player zombie movement, running, and camera follow implemented (Step 8)
-- All code well-documented for future developers
-- Console logging enables easy validation of each component
-
-**Next Phase**: 
-**Steps 9-10** will focus on:
-- Human entities and basic AI (Step 9)
-- Corpse system for reanimation (Step 10)
+  **Current State**:
+  - Game successfully initializes at 800x600 resolution
+  - Matter.js physics engine ready for entity interactions
+  - Foundation ready for Steps 6-10 (entity system and basic mechanics)
+  - Input handling and base entity system implemented (Steps 6-7)
+  - Player zombie movement, running, and camera follow implemented (Step 8)
+  - Basic human patrol AI and overlap logging implemented (Step 9)
+  - Corpse entity creation on human death implemented (Step 10)
+  - All code well-documented for future developers
+  - Console logging enables easy validation of each component
+ 
+ **Next Phase**: 
+ **Step 11** will focus on:
+ - Bite system (Step 11)
 

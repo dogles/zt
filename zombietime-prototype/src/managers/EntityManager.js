@@ -23,14 +23,12 @@ export class EntityManager {
   }
 
   addHuman(human) {
-    // This method will be implemented in Step 9
-    // - Add human to list
+    this.humans.push(human);
   }
 
   addCorpse(corpse) {
-    // This method will be implemented in Step 10
-    // - Add corpse to list
-    // - Order by creation time
+    this.corpses.push(corpse);
+    this.corpses.sort((a, b) => a.createdAt - b.createdAt);
   }
 
   addBullet(bullet) {
@@ -47,6 +45,10 @@ export class EntityManager {
     for (const zombie of this.zombies) {
       const inputSource = zombie === this.playerZombie ? inputs : null;
       zombie.update(deltaTime, inputSource);
+    }
+
+    for (const human of this.humans) {
+      human.update(deltaTime, this.zombies);
     }
   }
 

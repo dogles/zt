@@ -3,15 +3,36 @@
  * Represents a dead human that can be reanimated into a zombie.
  */
 
-export class Corpse {
+import Entity from './Entity.js';
+
+const CORPSE_COLORS = {
+  civilian: 0x7f8c8d,
+  police: 0x4b5d8c,
+  swat: 0x3b3f4a,
+  'spec-ops': 0x9ea2a8,
+  militia: 0x6f4b2e,
+  bomber: 0x8a4b4b,
+};
+
+export class Corpse extends Entity {
   constructor(scene, x, y, humanType = 'civilian') {
-    this.scene = scene;
-    this.x = x;
-    this.y = y;
+    const color = CORPSE_COLORS[humanType] ?? CORPSE_COLORS.civilian;
+    super(scene, x, y, {
+      textureKey: `corpse-${humanType}`,
+      width: 18,
+      height: 18,
+      color,
+      useMatter: true,
+      bodyOptions: { isStatic: true, isSensor: true },
+    });
+
     this.humanType = humanType;
-    this.createdAt = Date.now(); // Timestamp for ordering reanimation
+    this.createdAt = scene?.time?.now ?? Date.now();
     this.hasBeenReanimated = false;
-    this.sprite = null; // Will be set when Phaser sprite is created
+  }
+
+  update() {
+    super.update();
   }
 
   reanimate() {

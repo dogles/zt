@@ -11,6 +11,8 @@ export class Entity {
       height = 16,
       color = 0xffffff,
       rotation = 0,
+      useMatter = false,
+      bodyOptions = {},
     } = options;
 
     this.scene = scene;
@@ -19,7 +21,23 @@ export class Entity {
     this.rotation = rotation;
 
     Entity.ensurePlaceholderTexture(scene, textureKey, width, height, color);
-    this.sprite = scene.add.sprite(x, y, textureKey);
+    if (useMatter && scene.matter) {
+      this.sprite = scene.matter.add.sprite(x, y, textureKey);
+      if (bodyOptions.isStatic) {
+        this.sprite.setStatic(true);
+      }
+      if (bodyOptions.isSensor) {
+        this.sprite.setSensor(true);
+      }
+      if (this.sprite.setIgnoreGravity) {
+        this.sprite.setIgnoreGravity(true);
+      }
+      if (this.sprite.setFixedRotation) {
+        this.sprite.setFixedRotation();
+      }
+    } else {
+      this.sprite = scene.add.sprite(x, y, textureKey);
+    }
     this.sprite.setOrigin(0.5, 0.5);
     this.sprite.setRotation(this.rotation);
   }

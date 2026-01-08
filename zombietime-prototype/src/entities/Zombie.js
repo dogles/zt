@@ -13,6 +13,8 @@ export class Zombie extends Entity {
       width: 20,
       height: 20,
       color: 0x39d353,
+      useMatter: true,
+      bodyOptions: { isSensor: true },
     });
 
     this.velocityX = 0;

@@ -3,6 +3,7 @@ import { CONSTANTS } from '../constants.js';
 import InputHandler from '../managers/InputHandler.js';
 import EntityManager from '../managers/EntityManager.js';
 import Zombie from '../entities/Zombie.js';
+import Human from '../entities/Human.js';
 
 /**
  * GameScene - Main Phaser scene for ZOMBIETIME
@@ -78,6 +79,33 @@ export default class GameScene extends Phaser.Scene {
     const startY = CONSTANTS.WORLD_HEIGHT / 2;
     const playerZombie = new Zombie(this, startX, startY);
     this.entityManager.addZombie(playerZombie);
+
+    const civilian = new Human(this, startX + 180, startY - 120, 'civilian');
+    const patrolRouteOne = [
+      { x: startX - 260, y: startY - 80 },
+      { x: startX - 180, y: startY - 80 },
+      { x: startX - 180, y: startY + 20 },
+      { x: startX - 260, y: startY + 20 },
+    ];
+    const patrolRouteTwo = [
+      { x: startX + 120, y: startY + 160 },
+      { x: startX + 200, y: startY + 160 },
+      { x: startX + 200, y: startY + 240 },
+      { x: startX + 120, y: startY + 240 },
+    ];
+    const police = new Human(this, startX - 220, startY - 30, {
+      type: 'police',
+      patrolRoute: patrolRouteOne,
+    });
+    const militia = new Human(this, startX + 160, startY + 200, {
+      type: 'militia',
+      patrolRoute: patrolRouteTwo,
+    });
+
+    this.entityManager.addHuman(civilian);
+    this.entityManager.addHuman(police);
+    this.entityManager.addHuman(militia);
+    console.log('Humans spawned:', this.entityManager.humans.length);
     // TODO: Step 15 - Initialize SimulationManager
     // TODO: Step 19 - Initialize MapManager
 
@@ -133,6 +161,37 @@ export default class GameScene extends Phaser.Scene {
         height: CONSTANTS.CANVAS_HEIGHT,
         physicsEngine: CONSTANTS.PHYSICS_ENGINE
       });
+    });
+
+    // Press 'K' to kill the nearest human (debug helper for corpses)
+    this.input.keyboard.on('keydown-K', () => {
+      const playerZombie = this.entityManager?.playerZombie;
+      const humans = this.entityManager?.humans?.filter((human) => human.isAlive);
+
+      if (!playerZombie || !humans || humans.length === 0) {
+        console.log('Debug: no living humans to kill.');
+        return;
+      }
+
+      const zombieX = playerZombie.x;
+      const zombieY = playerZombie.y;
+      let nearestHuman = null;
+      let nearestDistanceSq = Infinity;
+
+      for (const human of humans) {
+        const dx = human.x - zombieX;
+        const dy = human.y - zombieY;
+        const distanceSq = dx * dx + dy * dy;
+        if (distanceSq < nearestDistanceSq) {
+          nearestDistanceSq = distanceSq;
+          nearestHuman = human;
+        }
+      }
+
+      if (nearestHuman) {
+        nearestHuman.die();
+        console.log('Debug: killed human', { type: nearestHuman.type });
+      }
     });
   }
 }

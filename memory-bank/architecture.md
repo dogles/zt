@@ -30,12 +30,14 @@ zombietime-prototype/
     `-- assets/               # Placeholder graphics (empty)
 ```
 
-## Recent Implementation Notes (Steps 6-8)
-- `src/entities/Entity.js`: Base entity that builds placeholder textures on demand, creates sprites, and syncs position/rotation in `update()`.
-- `src/entities/Zombie.js`: Player zombie movement uses forward motion, mouse-driven rotation, and a run speed multiplier while the mouse is held; health decays each update.
+## Recent Implementation Notes (Steps 6-10)
+- `src/entities/Entity.js`: Base entity builds placeholder textures and can create Matter-backed sprites when collisions are needed; syncs position/rotation in `update()`.
+- `src/entities/Zombie.js`: Player zombie movement uses forward motion, mouse-driven rotation, and a run speed multiplier while the mouse is held; now uses a Matter sensor sprite for overlap checks.
+- `src/entities/Human.js`: Basic NPC entity with placeholder colors and optional patrol routes; rotates and moves along waypoints at `HUMAN_*` speeds.
+- `src/entities/Corpse.js`: Corpse entity extends Entity with static Matter sensor bodies and tracks `createdAt`/`humanType` for reanimation ordering.
 - `src/managers/InputHandler.js`: Tracks mouse world position via the camera, button state, and keyboard state; exposes `getMouseAngle` and `isRunning`, with throttled input logging.
-- `src/managers/EntityManager.js`: Stores zombies and assigns the first as `playerZombie`; `updateAll` updates the player zombie using input each frame.
-- `src/scenes/GameScene.js`: Uses WORLD_WIDTH/WORLD_HEIGHT for bounds, creates a repeating floor tile for visual movement, initializes managers, spawns the player zombie, and starts camera follow.
+- `src/managers/EntityManager.js`: Stores zombies, humans, and corpses; assigns the first zombie as `playerZombie`, and updates zombie/human movement each frame.
+- `src/scenes/GameScene.js`: Uses WORLD_WIDTH/WORLD_HEIGHT for bounds, creates a repeating floor tile for visual movement, initializes managers, spawns a player zombie plus sample humans, and includes a debug key to kill a human for corpse validation.
 - `src/constants.js`: Adds WORLD_WIDTH/WORLD_HEIGHT and ZOMBIE_RUN_SPEED_MULTIPLIER for world sizing and run speed tuning.
 
 ## Core Classes
@@ -80,9 +82,9 @@ zombietime-prototype/
 **Key Methods**:
 - `constructor()` - Initialize manager references
 - `preload()` - Load assets (placeholder system for now)
-- `create()` - Initialize world, background, camera, managers
+- `create()` - Initialize world, background, camera, managers, and seed test entities for validation
 - `update(time, deltaTime)` - Main game loop (will call manager.update() in future steps)
-- `setupDebugKeybinds()` - Development helper functions (D=debug, L=log)
+- `setupDebugKeybinds()` - Development helper functions (D=debug, L=log, K=kill nearest human)
 
 **Manager Integration Points** (commented for future implementation):
 - `this.entityManager` - Will manage all entities (Step 8)
@@ -98,7 +100,7 @@ zombietime-prototype/
 
 #### Zombie.js
 **Purpose**: Represents a player-controlled zombie
-**Status**: Stub (Implementation starts Step 8)
+**Status**: Partially implemented (Step 8 movement)
 **Responsibilities**:
 - Store zombie state (position, rotation, velocity, health)
 - Update movement logic (forward + rotation toward mouse)
@@ -138,12 +140,12 @@ zombietime-prototype/
 
 #### Human.js
 **Purpose**: Base class for all NPC humans with AI behaviors
-**Status**: Stub (Implementation starts Step 9)
+**Status**: Partially implemented (Step 9 patrol movement)
 **Responsibilities**:
 - Store human state (position, rotation, velocity, health, type, weapon)
 - Implement AI behaviors specific to human type
 - Manage weapon firing and reloading
-- Handle patrol route following
+- Handle patrol route following (basic loop implemented)
 - Die and create corpse when health reaches zero
 
 **Key Properties**:
@@ -165,7 +167,7 @@ zombietime-prototype/
 6. **Bomber**: Molotov. Throws once at first visible zombie, then flees
 
 **Key Methods** (with implementation steps):
-- `update(deltaTime, zombies, humans, obstacles)` - AI behavior (Step 9)
+- `update(deltaTime, zombies)` - Basic patrol movement (Step 9)
 - `attack(target)` - Fire/melee weapon (Step 13)
 - `takeDamage(amount)` - Reduce health (Step 13)
 - `die()` - Create corpse (Step 10)
@@ -185,7 +187,7 @@ zombietime-prototype/
 
 #### Corpse.js
 **Purpose**: Represents a dead human that can be reanimated into a zombie
-**Status**: Stub (Implementation starts Step 10)
+**Status**: Partially implemented (Step 10 corpse spawn)
 **Responsibilities**:
 - Store corpse state (position, original human type)
 - Track creation time for reanimation ordering
@@ -308,7 +310,7 @@ zombietime-prototype/
 
 #### EntityManager.js
 **Purpose**: Central registry and controller for all game entities
-**Status**: Stub (Implementation starts Step 8)
+**Status**: Partially implemented (Steps 8-9)
 **Responsibilities**:
 - Maintain lists of all active entities (zombies, humans, corpses, bullets, fires)
 - Register/deregister entities as they're created/destroyed
@@ -356,7 +358,7 @@ zombietime-prototype/
 
 #### InputHandler.js
 **Purpose**: Capture and manage player input
-**Status**: Stub (Implementation starts Step 6)
+**Status**: Implemented (Step 6)
 **Responsibilities**:
 - Poll mouse position continuously
 - Track mouse button press/release
@@ -591,8 +593,8 @@ const speed = CONSTANTS.ZOMBIE_SPEED;  // 100
 - `weapon` - Weapon object (null for Civilian)
 - `patrolRoute` - Array of waypoints for patrol behavior
 
-**Key Methods** (stubs):
-- `update(deltaTime, zombies)` - AI behavior (Step 9)
+**Key Methods** (partial):
+- `update(deltaTime, zombies)` - Basic patrol movement (Step 9)
 - `attack(target)` - Fire/melee weapon (Step 13)
 - `takeDamage(amount)` - Reduce health (Step 13)
 - `die()` - Create corpse (Step 10)
@@ -661,7 +663,7 @@ const speed = CONSTANTS.ZOMBIE_SPEED;  // 100
 - `fires[]` - All active fire areas
 - `playerZombie` - Currently controlled zombie reference
 
-**Key Methods** (stubs):
+**Key Methods** (partial):
 - `addZombie(zombie)` - Register zombie, auto-set as player zombie if first (Step 8)
 - `addHuman(human)` - Register human (Step 9)
 - `addCorpse(corpse)` - Register corpse, maintain creation order (Step 10)
@@ -680,7 +682,7 @@ const speed = CONSTANTS.ZOMBIE_SPEED;  // 100
 - `isMouseDown` - Left button pressed state
 - `keys{}` - Keyboard state map
 
-**Key Methods** (stubs):
+**Key Methods** (implemented):
 - `update()` - Poll input devices (Step 6)
 - `getMouseAngle(x, y)` - Calculate angle from position to mouse (Step 6)
 - `isRunning()` - Return true if mouse button pressed (Step 8)
