@@ -31,7 +31,521 @@ zombietime-prototype/
 
 ## Core Classes
 
+### Initialization Files
+
+#### src/main.js
+**Purpose**: Game entry point and Phaser initialization
+**Status**: ✅ Implemented (Step 4)
+**Responsibilities**:
+- Load CONSTANTS from constants.js
+- Create Phaser game configuration object with:
+  - Canvas dimensions (800x600)
+  - Matter.js physics engine
+  - GameScene as main scene
+  - Pixel art rendering mode
+- Instantiate Phaser.Game
+- Provide console logging for validation
+
+**Key Code**:
+- Imports CONSTANTS and GameScene
+- Validates constants load by logging key values
+- Configures Matter.js with `enableSleeping: false` and `gravity: { y: 0 }` for top-down gameplay
+- Sets `pixelArt: true` for crisp visuals
+
+**When Modified**: Only change when updating Phaser configuration, physics settings, or game-wide initialization logic
+
+---
+
+### Scene Classes
+
+#### src/scenes/GameScene.js
+**Purpose**: Main Phaser scene managing game world, camera, and entity lifecycle
+**Status**: ✅ Implemented (Step 5)
+**Responsibilities**:
+- Implement Phaser scene lifecycle (preload, create, update)
+- Manage Matter.js world setup and bounds
+- Coordinate all manager initialization (Steps 6-20)
+- Handle game loop (input → update → collision → render)
+- Provide debug keybinds for development
+
+**Key Methods**:
+- `constructor()` - Initialize manager references
+- `preload()` - Load assets (placeholder system for now)
+- `create()` - Initialize world, background, camera, managers
+- `update(time, deltaTime)` - Main game loop (will call manager.update() in future steps)
+- `setupDebugKeybinds()` - Development helper functions (D=debug, L=log)
+
+**Manager Integration Points** (commented for future implementation):
+- `this.entityManager` - Will manage all entities (Step 8)
+- `this.inputHandler` - Will handle player input (Step 6)
+- `this.simulationManager` - Will manage snapshots and rewinding (Step 15)
+- `this.mapManager` - Will generate map and manage fog (Step 19)
+
+**When Modified**: Update when adding new managers, changing game loop structure, or adjusting camera behavior
+
+---
+
 ### Entity Classes (src/entities/)
+
+#### Zombie.js
+**Purpose**: Represents a player-controlled zombie
+**Status**: 🔄 Stub (Implementation starts Step 8)
+**Responsibilities**:
+- Store zombie state (position, rotation, velocity, health)
+- Update movement logic (forward + rotation toward mouse)
+- Handle bite sequence animation
+- Manage health decay and death
+- Record actions for deterministic replay
+
+**Key Properties**:
+- `x, y` - Position in world space
+- `rotation` - Heading in radians
+- `velocityX, velocityY` - Movement vector
+- `health` - Current hitpoints (max 100)
+- `isBiting` - Flag for bite animation state
+- `sprite` - Phaser sprite for rendering
+- `recordedActions[]` - List of actions for replay
+
+**Key Methods** (with implementation steps):
+- `update(deltaTime, inputs)` - Movement, rotation, health decay (Step 8)
+- `bite(human)` - Initiate bite sequence (Step 11)
+- `takeDamage(amount)` - Reduce health (Step 12)
+- `die()` - Create corpse, trigger reanimation (Step 12)
+- `replay(action)` - Deterministic replay during rewind (Step 18)
+
+**Implementation Timeline**:
+- Step 8: Basic movement and rotation
+- Step 11: Bite mechanics
+- Step 12: Health and death
+- Step 18: Replay system
+
+**Interaction with Other Classes**:
+- EntityManager: Zombie registered when created, updates called each frame
+- InputHandler: Receives mouse position/angle and running state
+- SimulationManager: Records actions in snapshots, replays during rewind
+- Human: Collides with zombie to initiate bite
+
+---
+
+#### Human.js
+**Purpose**: Base class for all NPC humans with AI behaviors
+**Status**: 🔄 Stub (Implementation starts Step 9)
+**Responsibilities**:
+- Store human state (position, rotation, velocity, health, type, weapon)
+- Implement AI behaviors specific to human type
+- Manage weapon firing and reloading
+- Handle patrol route following
+- Die and create corpse when health reaches zero
+
+**Key Properties**:
+- `x, y` - Position
+- `rotation` - Heading in radians
+- `velocityX, velocityY` - Movement
+- `type` - Human subclass ('civilian', 'police', 'swat', 'spec-ops', 'militia', 'bomber')
+- `health` - Hitpoints
+- `weapon` - Weapon object (null for Civilian)
+- `patrolRoute` - Array of waypoints for patrol behavior
+- `currentWaypointIndex` - Position along patrol route
+
+**Human Types** (implementation in Step 13):
+1. **Civilian**: Unarmed. Flees from zombies at 80 px/s within 150px radius
+2. **Police**: Pistol (6 rounds, 1s reload, 0.2s cooldown, small spread)
+3. **SWAT**: Shotgun (2 rounds, 2s reload, 4 pellets, wide spread)
+4. **Spec-Ops**: Rifle (20 rounds, 3s reload, 0.1s cooldown, tight spread)
+5. **Militia**: Melee ax. Seeks zombies within 200px to attack
+6. **Bomber**: Molotov. Throws once at first visible zombie, then flees
+
+**Key Methods** (with implementation steps):
+- `update(deltaTime, zombies, humans, obstacles)` - AI behavior (Step 9)
+- `attack(target)` - Fire/melee weapon (Step 13)
+- `takeDamage(amount)` - Reduce health (Step 13)
+- `die()` - Create corpse (Step 10)
+- `isTargetVisible(target, obstacles)` - Line-of-sight check (Step 13)
+- `patrol()` - Follow waypoint route (Step 21)
+- `flee(threat)` - Move away from zombie (Step 9)
+
+**Interaction with Other Classes**:
+- EntityManager: Human registered when created, updates called each frame
+- Zombie: Collided with to initiate bite, targets for attack
+- Corpse: Created when human dies
+- Bullet: Created when ranged weapon fires
+- Fire: Takes damage and can be destroyed by Molotov fire
+- MapManager: Uses isBlocked() for line-of-sight checks
+
+---
+
+#### Corpse.js
+**Purpose**: Represents a dead human that can be reanimated into a zombie
+**Status**: 🔄 Stub (Implementation starts Step 10)
+**Responsibilities**:
+- Store corpse state (position, original human type)
+- Track creation time for reanimation ordering
+- Handle reanimation into a player-controlled zombie
+- Persist across time rewinds
+- Be destroyed by fire effects
+
+**Key Properties**:
+- `x, y` - Position where death occurred
+- `humanType` - Original human type (affects reanimated zombie type)
+- `createdAt` - Timestamp for reanimation ordering (oldest first)
+- `hasBeenReanimated` - Flag to prevent double-reanimation
+- `sprite` - Phaser sprite for rendering
+
+**Key Methods** (with implementation steps):
+- `reanimate()` - Convert to zombie, trigger rewind (Step 17)
+- `isDestroyed()` - Check if destroyed by fire (Step 23)
+- `destroy()` - Remove corpse from world (Step 23)
+
+**Special Behavior**:
+- Corpses persist across time rewinds (unlike other entities)
+- Ordered by creation time; oldest unreanimated corpse selected for reanimation
+- When zombie dies and corpses available, SimulationManager rewinds to 1s after oldest corpse creation
+- Fire effects destroy corpses, preventing reanimation
+
+**Interaction with Other Classes**:
+- EntityManager: Stores all corpses in creation order
+- Human: Creates corpse when dying
+- Zombie: Dies and triggers corpse selection
+- SimulationManager: Selects corpse for rewind, tracks reanimation flag
+- Fire: Destroys corpse on collision
+
+---
+
+#### Bullet.js
+**Purpose**: Projectile fired by human ranged weapons
+**Status**: 🔄 Stub (Implementation starts Step 14)
+**Responsibilities**:
+- Travel in straight line at BULLET_SPEED
+- Leave visual trail of particles
+- Collide with obstacles and entities
+- Deal damage on impact
+- Be destroyed on impact or obstacle collision
+
+**Key Properties**:
+- `x, y` - Position
+- `velocityX, velocityY` - Direction and speed (500 px/s)
+- `damage` - Damage amount on impact
+- `trail` - Array of trail particles
+- `sprite` - Phaser sprite for rendering
+- `owner` - Reference to human who fired (for avoiding self-damage)
+
+**Key Methods** (with implementation steps):
+- `update(deltaTime)` - Move, check collisions, update trail (Step 14)
+- `onHit(target)` - Deal damage and deactivate (Step 14)
+- `isActive()` - Check if bullet still in world (Step 14)
+- `destroy()` - Remove from world (Step 14)
+
+**Physics**:
+- Uses Matter.js for collision detection with obstacles and entities
+- Destroyed when hitting first entity or obstacle (not penetrating)
+- Trails are visual only (don't affect physics)
+
+**Weapon-Specific Behavior**:
+- **Police Pistol**: 1 bullet per shot, small spread
+- **SWAT Shotgun**: 4 pellets per shot, wide spread
+- **Spec-Ops Rifle**: 1 bullet per shot, tight spread
+- **Melee (Militia)**: No bullets, damage in arc range
+
+**Interaction with Other Classes**:
+- Human: Created and fired by human weapons
+- Zombie: Takes damage on collision
+- MapManager: Blocked by obstacles, uses isBlocked() for raycasting
+- EntityManager: Tracks all bullets, removes on destruction
+
+---
+
+#### Fire.js
+**Purpose**: Area effect from Molotov weapons
+**Status**: 🔄 Stub (Implementation starts Step 23)
+**Responsibilities**:
+- Burn in a radius for fixed duration
+- Deal damage to entities in radius each frame
+- Destroy corpses in radius (preventing reanimation)
+- Display visual particle effects
+- Expire after MOLOTOV_FIRE_DURATION
+
+**Key Properties**:
+- `x, y` - Center position
+- `damageRadius` - Effect radius (80px)
+- `duration` - Lifetime (5 seconds from creation)
+- `damagePerSecond` - Damage rate (30 hp/s)
+- `particles` - Particle emitter for visual effect
+- `sprite` - Phaser sprite for rendering
+- `createdAt` - Timestamp for expiration
+
+**Key Methods** (with implementation steps):
+- `update(deltaTime)` - Expire, damage entities, update particles (Step 23)
+- `isExpired()` - Check if past duration (Step 23)
+- `getDamageInRadius(x, y, radius)` - Calculate damage for target (Step 23)
+- `damageEntity(entity)` - Apply damage and effects (Step 23)
+- `destroy()` - Remove from world (Step 23)
+
+**Special Behavior**:
+- Destroys corpses on overlap (prevents reanimation)
+- Kills all entities in radius (zombies, humans, bullets not destroyed)
+- Persists across time rewinds
+- Particle effects continue throughout duration
+
+**Interaction with Other Classes**:
+- Human: Creates via Molotov attack (Step 22)
+- Zombie: Takes damage and can be killed
+- Corpse: Destroyed on collision
+- EntityManager: Tracks all fires, removes on expiration
+- Bomb: Created by Bomber human type
+
+---
+
+### Manager Classes (src/managers/)
+
+#### EntityManager.js
+**Purpose**: Central registry and controller for all game entities
+**Status**: 🔄 Stub (Implementation starts Step 8)
+**Responsibilities**:
+- Maintain lists of all active entities (zombies, humans, corpses, bullets, fires)
+- Register/deregister entities as they're created/destroyed
+- Update all entities each frame with collision detection
+- Provide queries for entity finding (e.g., entities at position)
+- Track the currently controlled player zombie
+- Maintain corpse ordering for reanimation
+
+**Key Collections**:
+- `zombies[]` - All active zombies (players and AI)
+- `humans[]` - All active humans
+- `corpses[]` - All dead humans (ordered by creation time, never cleared)
+- `bullets[]` - All active projectiles
+- `fires[]` - All active fire areas
+- `playerZombie` - Currently controlled zombie reference
+
+**Key Methods** (with implementation steps):
+- `addZombie(zombie)` - Register zombie, auto-set as player zombie if first (Step 8)
+- `addHuman(human)` - Register human (Step 9)
+- `addCorpse(corpse)` - Register corpse, maintain creation order (Step 10)
+- `addBullet(bullet)` - Register projectile (Step 14)
+- `addFire(fire)` - Register fire area (Step 23)
+- `removeZombie(zombie)` - Unregister zombie
+- `removeHuman(human)` - Unregister human
+- `removeBullet(bullet)` - Unregister bullet
+- `removeFire(fire)` - Unregister fire
+- `updateAll(deltaTime)` - Update all entities and handle collisions (Steps 8+)
+- `getOldestUnreanimatedCorpse()` - Select corpse for reanimation (Step 17)
+- `getEntityAt(x, y, radius)` - Test helper for finding nearby entities
+- `getHumansInRadius(x, y, radius)` - Find humans near position (for AI)
+- `getZombiesInRadius(x, y, radius)` - Find zombies near position (for AI)
+
+**Collision Dispatch**:
+- Zombie-Human: Initiate bite sequence
+- Zombie-Obstacle: Block movement
+- Bullet-Entity: Deal damage
+- Fire-Entity: Deal damage, destroy corpses
+- Human-Human: Block pathing
+
+**Responsibility**: Central hub for all entity interactions, prevents tight coupling between entity classes
+
+**When Modified**: Update when adding new entity types or collision behaviors
+
+---
+
+#### InputHandler.js
+**Purpose**: Capture and manage player input
+**Status**: 🔄 Stub (Implementation starts Step 6)
+**Responsibilities**:
+- Poll mouse position continuously
+- Track mouse button press/release
+- Track keyboard state
+- Calculate angle from entity to mouse
+- Provide running/walking state to Zombie
+- Detect special debug keys
+
+**Key State**:
+- `mouseX, mouseY` - Current mouse position in world space
+- `isMouseDown` - Left button pressed state
+- `keys{}` - Keyboard state map (tracks multiple keys)
+- `runningState` - true if mouse button held (Step 8)
+
+**Key Methods** (with implementation steps):
+- `update()` - Poll input devices (Step 6)
+- `getMouseAngle(x, y)` - Calculate angle from position to mouse (Step 6)
+- `isRunning()` - Return true if mouse button pressed (Step 8)
+- `getMousePos()` - Return current mouse coordinates
+
+**Input Mapping**:
+- **Mouse Position**: Zombie rotation toward mouse
+- **Left Mouse Button**: Running/sprinting (reduces rotation speed)
+- **Keyboard**: Future for abilities/debug features
+
+**When Modified**: Update when changing input scheme or adding new input types
+
+**Interaction with Other Classes**:
+- GameScene: Created and updated each frame
+- Zombie: Receives mouse angle and running state
+
+---
+
+#### SimulationManager.js
+**Purpose**: Manage game state snapshots and time rewinding
+**Status**: 🔄 Stub (Implementation starts Step 15)
+**Responsibilities**:
+- Record full game state snapshots at SNAPSHOT_INTERVAL (0.1s)
+- Store snapshots in ordered array with timestamps
+- Manage time rewind animation when zombie dies
+- Orchestrate corpse reanimation sequence
+- Replay previous zombie actions deterministically during rewind
+- Switch to AI control when replay timeline exhausted
+
+**Key State**:
+- `snapshots[]` - Array of state snapshots with timestamps
+- `lastSnapshotTime` - Last recorded snapshot timestamp
+- `snapshotInterval` - Record every 0.1s (SNAPSHOT_INTERVAL)
+- `isRewinding` - Currently in rewind animation
+- `rewindTarget` - Snapshot timestamp to rewind to
+- `rewindSpeed` - 4x normal speed for rewind playback (REWIND_SPEED_MULTIPLIER)
+- `rewindProgress` - 0-1 normalized progress of rewind animation
+
+**Snapshot Structure**:
+```javascript
+{
+  time: float,              // Game time in seconds
+  zombies: [                // Positions, rotations, health
+    { x, y, rotation, health, isBiting, action }
+  ],
+  humans: [                 // All human state
+    { x, y, rotation, health, type, weapon }
+  ],
+  corpses: [                // All corpse positions
+    { x, y, humanType, createdAt }
+  ],
+  playerZombieId: int       // Which zombie is controlled
+}
+```
+
+**Key Methods** (with implementation steps):
+- `recordSnapshot(entityManager)` - Save full game state (Step 15)
+- `rewindToTime(targetTime, entityManager)` - Begin rewind to timestamp (Step 16)
+- `replayAction(zombie, action)` - Execute zombie's recorded action deterministically (Step 18)
+- `update(deltaTime, entityManager)` - Update snapshot recording and rewind animation (Steps 15-18)
+- `getSnapshot(time)` - Retrieve snapshot at or before given time (Step 15)
+- `startReanimation(corpse, entityManager)` - Begin rewind sequence for corpse (Step 17)
+- `isRewindComplete()` - Check if rewind animation finished
+
+**Deterministic Behavior** (Step 26):
+- All zombie actions during replay use seeded RNG (seedrandom library)
+- Zombie replay compares current state to recorded state
+- If conditions match, replay action; else fall back to AI
+- Same seed + same starting state = identical gameplay
+
+**Rewind Sequence**:
+1. Player's zombie dies
+2. EntityManager.getOldestUnreanimatedCorpse() finds target
+3. startReanimation() triggered with target corpse
+4. rewindToTime() called for snapshot +1s after corpse creation
+5. Camera pans to corpse location at 4x speed
+6. All previous player zombies replay their recorded actions
+7. When rewind completes, corpse converts to new player zombie
+8. Old zombies switch to AI control if their replay exhausted
+
+**When Modified**: Update when changing snapshot format, rewind speed, or replay logic
+
+---
+
+#### MapManager.js
+**Purpose**: Generate procedural maps and manage fog of war
+**Status**: 🔄 Stub (Implementation starts Step 19)
+**Responsibilities**:
+- Procedurally generate buildings and obstacles with collision
+- Create and manage fog-of-war visibility system
+- Spawn humans with patrol routes
+- Perform line-of-sight checks for AI targeting
+- Update fog visibility around zombies
+- Persist fog across time rewinds
+
+**Key State**:
+- `buildings[]` - Array of generated building obstacles
+- `obstacles[]` - Array of other obstacles (rubble, walls, etc.)
+- `fogOfWar` - Phaser render texture for fog-of-war visibility mask
+- `mapWidth, mapHeight` - World size
+- `buildings` - Static Matter.js bodies for collision
+
+**Key Methods** (with implementation steps):
+- `generateMap()` - Procedurally place buildings and obstacles (Step 19)
+- `initializeFog()` - Create render texture, initialize full fog (Step 20)
+- `updateFog(zombies)` - Clear fog in radius around each zombie (Step 20)
+- `isBlocked(x1, y1, x2, y2)` - Matter.js raycasting for LOS (Step 19)
+- `spawnHumans(count)` - Procedurally place humans with routes (Step 21)
+- `generatePatrolRoute(startX, startY)` - Create waypoint path (Step 21)
+
+**Procedural Generation Algorithm**:
+1. **Buildings**: Random placement of MAP_BUILDING_COUNT rectangles
+   - Sizes: MAP_MIN_BUILDING_SIZE to MAP_MAX_BUILDING_SIZE
+   - No overlap
+   - Matter.js static bodies for collision
+2. **Obstacles**: Scatter MAP_OBSTACLE_COUNT smaller objects
+3. **Humans**: Spawn on clear ground, away from buildings
+4. **Patrol Routes**: Generate connected waypoints through map
+
+**Fog of War**:
+- Render texture initialized at map creation
+- Fog persists across rewinds (unlike other entity state)
+- Cleared in FOG_VISIBILITY_RADIUS (150px) around each zombie
+- Updated each frame based on all zombie positions
+
+**Line-of-Sight**:
+- Uses Matter.js raycasting between position and target
+- Returns true if no obstacles block the line
+- Used by AI for targeting decisions
+
+**When Modified**: Update when changing procedural generation, fog behavior, or map bounds
+
+**Interaction with Other Classes**:
+- EntityManager: Receives zombie positions for fog updates
+- Human: Uses isBlocked() for LOS targeting
+- GameScene: Initialized in create() phase, updated in update()
+- Zombie: Gets spawning position from map
+
+---
+
+### Constants File (src/constants.js)
+
+**Purpose**: Centralized configuration for all tunable game parameters
+**Status**: ✅ Implemented (Step 3)
+**Responsibilities**:
+- Store all numerical parameters for game balance
+- Enable rapid prototyping iteration
+- Provide defaults based on design document
+- Avoid hardcoding values throughout codebase
+
+**Configuration Sections**:
+1. **World & Rendering** (canvas size 800x600, physics engine matter.js)
+2. **Zombie Mechanics** (speed 100px/s, rotation 180°/s, health 100)
+3. **Bite Mechanics** (0.5s duration, 20 dps damage)
+4. **Rewind Mechanics** (4x speed, 0.1s snapshot interval)
+5. **Fog of War** (150px visibility radius, persists across rewind)
+6. **Human Mechanics** (rotation 180°/s, patrol 50px/s, flee 80px/s)
+7. **Bullets & Weapons** (500px/s speed, 0.5s trail fade)
+8. **Individual Weapon Stats**:
+   - Melee: 0.5s cooldown, 30px range, 90° arc
+   - Police Pistol: 0.2s cooldown, 6 rounds, 1s reload, 0.1 spread
+   - SWAT Shotgun: 0.3s cooldown, 2 rounds, 2s reload, 4 pellets, 0.2 spread
+   - Spec-Ops Rifle: 0.1s cooldown, 20 rounds, 3s reload, 0.05 spread
+   - Molotov: 0.5s flight time, 5s fire duration, 80px radius, 30 dps
+9. **AI Detection Radii** (varies 150-300px by type)
+10. **Molotov Mechanics** (flight time, duration, damage)
+11. **Map Generation** (8 buildings, 12 obstacles, 50-120px size)
+12. **Procedural Spawning** (10 humans, 30s corpse despawn time)
+13. **Game State** (win/loss conditions)
+
+**Usage Pattern**:
+```javascript
+import { CONSTANTS } from '../constants.js';
+const speed = CONSTANTS.ZOMBIE_SPEED;  // 100
+```
+
+**When Modified**: Update values when balancing gameplay, never hardcode values elsewhere
+
+**How to Extend**: Add new constant sections as new mechanics are implemented
+
+---
+
+
 
 #### Zombie.js
 **Purpose**: Represents a player-controlled zombie
