@@ -26,6 +26,14 @@ The player's goal is to infect all HUMANs on the map. If HUMANS are still on the
 * Fog-of-war is employed to limit the player's visibility.
 	* Each ZOMBIE clears the fog in a radius around it.
 	* The fog is NOT affected by time rewinding: i.e., an unobscured area remains unobscured even when time is rewound.
+* Procedural generation details:
+	* Map generation is seed-based and deterministic.
+	* Buildings are rectangles that block movement and LOS.
+	* Low-lying obstacles block movement but do not block LOS.
+	* The initial ZOMBIE spawns in a dedicated "Graveyard" zone.
+	* Humans spawn only in reachable areas (from the graveyard) and never inside buildings.
+	* Human type distribution and clustering are driven by weighted configuration.
+	* Difficulty increases with distance from the graveyard (more dangerous types farther out).
 
 ## ZOMBIE MECHANICS
 

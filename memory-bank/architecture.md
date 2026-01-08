@@ -465,36 +465,49 @@ zombietime-prototype/
 **Purpose**: Generate procedural maps and manage fog of war
 **Status**: Stub (Implementation starts Step 19)
 **Responsibilities**:
-- Procedurally generate buildings and obstacles with collision
+- Procedurally generate seeded maps (see `procgen-technical-plan.md`)
+- Place rectangular buildings that block movement and LOS
+- Place low obstacles that block movement but not LOS
+- Reserve a graveyard spawn zone for the initial zombie
+- Ensure all humans spawn in reachable locations from the graveyard
+- Spawn humans with weighted type distribution, clustering rules, and patrol routes
+- Apply difficulty scaling based on distance from the graveyard
 - Create and manage fog-of-war visibility system
-- Spawn humans with patrol routes
 - Perform line-of-sight checks for AI targeting
 - Update fog visibility around zombies
 - Persist fog across time rewinds
 
 **Key State**:
-- `buildings[]` - Array of generated building obstacles
-- `obstacles[]` - Array of other obstacles (rubble, walls, etc.)
+- `seed` - Deterministic RNG seed for map generation
+- `buildings[]` - Array of generated building obstacles (movement + LOS blockers)
+- `lowObstacles[]` - Array of low obstacles (movement blockers only)
 - `fogOfWar` - Phaser render texture for fog-of-war visibility mask
+- `graveyard` - Spawn zone rectangle and initial zombie spawn point
+- `walkableGrid` - Grid marking movement-blocked cells
+- `reachableGrid` - Flood-fill result from graveyard
 - `mapWidth, mapHeight` - World size
 - `buildings` - Static Matter.js bodies for collision
 
 **Key Methods** (with implementation steps):
-- `generateMap()` - Procedurally place buildings and obstacles (Step 19)
+- `generateMap(seed, config)` - Procedurally place buildings, low obstacles, and graveyard (Step 19)
 - `initializeFog()` - Create render texture, initialize full fog (Step 20)
 - `updateFog(zombies)` - Clear fog in radius around each zombie (Step 20)
-- `isBlocked(x1, y1, x2, y2)` - Matter.js raycasting for LOS (Step 19)
-- `spawnHumans(count)` - Procedurally place humans with routes (Step 21)
-- `generatePatrolRoute(startX, startY)` - Create waypoint path (Step 21)
+- `isBlocked(x1, y1, x2, y2)` - Matter.js raycasting for LOS against LOS blockers (Step 19)
+- `spawnHumans(config)` - Procedurally place humans with weights/clusters (Step 21)
+- `generatePatrolRoute(startX, startY)` - Create waypoint path with collision avoidance (Step 21)
 
 **Procedural Generation Algorithm**:
-1. **Buildings**: Random placement of MAP_BUILDING_COUNT rectangles
+1. **Graveyard**: Reserve a spawn zone for the initial zombie
+2. **Buildings**: Random placement of rectangular buildings (movement + LOS blockers) with reachability gating
    - Sizes: MAP_MIN_BUILDING_SIZE to MAP_MAX_BUILDING_SIZE
-   - No overlap
+   - No overlap and keep a margin from the graveyard
+   - Reject placements that reduce reachable area below the configured threshold
    - Matter.js static bodies for collision
-2. **Obstacles**: Scatter MAP_OBSTACLE_COUNT smaller objects
-3. **Humans**: Spawn on clear ground, away from buildings
-4. **Patrol Routes**: Generate connected waypoints through map
+3. **Low Obstacles**: Scatter smaller movement-only blockers (do not affect LOS)
+4. **Walkable Grid**: Mark movement-blocked cells and flood-fill from graveyard
+5. **Humans**: Spawn on reachable cells with weighted distribution and clustering
+   - Difficulty scaling uses shortest-path distance from the graveyard
+6. **Patrol Routes**: Generate waypoints that avoid buildings and other patrol routes
 
 **Fog of War**:
 - Render texture initialized at map creation
@@ -503,7 +516,7 @@ zombietime-prototype/
 - Updated each frame based on all zombie positions
 
 **Line-of-Sight**:
-- Uses Matter.js raycasting between position and target
+- Uses Matter.js raycasting between position and target against LOS blockers only
 - Returns true if no obstacles block the line
 - Used by AI for targeting decisions
 
@@ -715,19 +728,24 @@ const speed = CONSTANTS.ZOMBIE_SPEED;  // 100
 
 #### MapManager.js
 **Purpose**: Generate procedural maps and manage fog of war
+**Notes**: Seeded generation; see `procgen-technical-plan.md`
 **Key State**:
-- `buildings[]` - Array of generated building obstacles
-- `obstacles[]` - Array of other obstacles
+- `seed` - Deterministic RNG seed for map generation
+- `buildings[]` - Array of generated building obstacles (movement + LOS blockers)
+- `lowObstacles[]` - Array of low obstacles (movement blockers only)
+- `graveyard` - Spawn zone rectangle and initial zombie spawn point
+- `walkableGrid` - Grid marking movement-blocked cells
+- `reachableGrid` - Flood-fill result from graveyard
 - `fogOfWar` - Render texture for fog-of-war visibility mask
 
 **Key Methods** (stubs):
-- `generateMap()` - Procedurally place buildings and obstacles with Matter.js collision bodies (Step 19)
+- `generateMap(seed, config)` - Place buildings, low obstacles, and graveyard (Step 19)
 - `initializeFog()` - Create render texture, initialize full fog (Step 20)
 - `updateFog(zombies)` - Clear fog in visibility radius around each zombie, persist across rewinds (Step 20)
-- `isBlocked(x1, y1, x2, y2)` - Matter.js raycasting for line-of-sight checks (Step 19)
-- `spawnHumans(count)` - Procedurally place humans, generate patrol routes (Step 21)
+- `isBlocked(x1, y1, x2, y2)` - Matter.js raycasting for LOS against LOS blockers (Step 19)
+- `spawnHumans(config)` - Procedurally place humans with weights/clusters (Step 21)
 
-**Procedural Generation**: Step 19 implements building placement algorithm, Step 21 adds human spawning.
+**Procedural Generation**: Step 19 implements seeded map placement, Step 21 adds weighted human spawning and patrol routes.
 
 ### Constants File (src/constants.js)
 
