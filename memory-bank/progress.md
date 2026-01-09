@@ -453,3 +453,23 @@ powershell -ExecutionPolicy Bypass -File zombietime-prototype/scripts/build-zomb
 - Sprites no longer rotate; facing remains sprite-sheet-driven.
 - Bullet hits buildings reliably; low obstacles do not block bullets.
 
+---
+
+## Phase 6: Fixed-Step Simulation
+
+### Fixed-Step Simulation and Render Interpolation
+**Status**: Completed
+**Date**: January 9, 2026
+
+#### What Was Done
+- Implemented fixed-step ticking (default 30hz) with an accumulator in `SimulationManager`.
+- Split entity updates into simulation vs render passes in `EntityManager` to support interpolation.
+- Added previous-state tracking and render interpolation in `Entity` to decouple sim state from visuals.
+- Converted actors to use hidden Matter bodies plus visible sprites, keeping Matter as authoritative sim state.
+- Aligned Matter timing with the fixed-step rate by setting Matter base delta at scene init.
+- Fixed velocity scaling to use fixed-step seconds so human flee speed now matches config values.
+
+#### Validation Results
+- Confirmed zombies no longer outrun fleeing humans at default speeds.
+- Verified smooth movement at 30hz with interpolated rendering.
+

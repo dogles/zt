@@ -144,20 +144,18 @@ export class Human extends Entity {
     this.waypointThreshold = 8;
     this.lastFacingAngle = null;
     this.collisionRadius = CONSTANTS.HUMAN_COLLISION_RADIUS ?? spriteSize / 2;
-    this.usesPhysics = Boolean(this.sprite?.body);
+    this.usesPhysics = Boolean(this.bodySprite?.body);
+    this.syncRenderRotation = false;
 
     this.weapon = this.createWeapon(type);
   }
 
-  update(deltaTime, zombies) {
+  updateSim(deltaTime, zombies) {
     if (!this.isAlive) {
       return;
     }
 
-    const usesPhysics = this.usesPhysics && this.sprite?.body;
-    if (usesPhysics) {
-      super.update({ syncFromBody: true, syncRotation: false });
-    }
+    const usesPhysics = this.usesPhysics && this.bodySprite?.body;
 
     if (this.weapon) {
       this.weapon.update(deltaTime);
@@ -169,10 +167,9 @@ export class Human extends Entity {
       );
       this.velocityX = 0;
       this.velocityY = 0;
-      if (usesPhysics && this.sprite?.setVelocity) {
-        this.sprite.setVelocity(0, 0);
+      if (usesPhysics && this.bodySprite?.setVelocity) {
+        this.bodySprite.setVelocity(0, 0);
       }
-      super.update({ syncFromBody: usesPhysics, syncRotation: false });
       this.updateSpriteFacing();
       return;
     }
@@ -180,10 +177,9 @@ export class Human extends Entity {
     if (this.weapon && this.weapon.isReloading && this.weapon.isReloading()) {
       this.velocityX = 0;
       this.velocityY = 0;
-      if (usesPhysics && this.sprite?.setVelocity) {
-        this.sprite.setVelocity(0, 0);
+      if (usesPhysics && this.bodySprite?.setVelocity) {
+        this.bodySprite.setVelocity(0, 0);
       }
-      super.update({ syncFromBody: usesPhysics, syncRotation: false });
       this.updateSpriteFacing();
       return;
     }
@@ -221,12 +217,12 @@ export class Human extends Entity {
       this.patrol(deltaTime);
     }
 
-    super.update({ syncFromBody: usesPhysics, syncRotation: false });
     this.updateSpriteFacing();
   }
 
   updateSpriteFacing() {
-    if (!this.sprite) {
+    const sprite = this.sprite;
+    if (!sprite) {
       return;
     }
 
@@ -242,8 +238,8 @@ export class Human extends Entity {
     const angleRadians = Math.atan2(directionX, directionY);
     const angleDegrees = (angleRadians * 180) / Math.PI;
     const absAngle = Math.abs(angleDegrees);
-    const availableAngles = this.sprite.texture?.frameTotal
-      ? COP_IDLE_ANGLES.slice(0, this.sprite.texture.frameTotal)
+    const availableAngles = sprite.texture?.frameTotal
+      ? COP_IDLE_ANGLES.slice(0, sprite.texture.frameTotal)
       : COP_IDLE_ANGLES;
     let snappedAngle = availableAngles[0];
     let closestDiff = Infinity;
@@ -258,14 +254,14 @@ export class Human extends Entity {
 
     if (this.lastFacingAngle !== snappedAngle) {
       const frameIndex = availableAngles.indexOf(snappedAngle);
-      const currentFrame = Number(this.sprite.frame?.name);
-      if (this.sprite.setFrame && currentFrame !== frameIndex) {
-        this.sprite.setFrame(frameIndex);
+      const currentFrame = Number(sprite.frame?.name);
+      if (sprite.setFrame && currentFrame !== frameIndex) {
+        sprite.setFrame(frameIndex);
       }
 
       const shouldFlip = angleDegrees < 0;
-      if (this.sprite.flipX !== shouldFlip) {
-        this.sprite.setFlipX(shouldFlip);
+      if (sprite.flipX !== shouldFlip) {
+        sprite.setFlipX(shouldFlip);
       }
 
       this.lastFacingAngle = snappedAngle;
@@ -447,9 +443,12 @@ export class Human extends Entity {
   moveForward(speed, deltaTime) {
     this.velocityX = Math.cos(this.rotation) * speed;
     this.velocityY = Math.sin(this.rotation) * speed;
-    if (this.usesPhysics && this.sprite?.setVelocity) {
-      const velocityScale = deltaTime;
-      this.sprite.setVelocity(this.velocityX * velocityScale, this.velocityY * velocityScale);
+    if (this.usesPhysics && this.bodySprite?.setVelocity) {
+      const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
+      this.bodySprite.setVelocity(
+        this.velocityX * velocityScale,
+        this.velocityY * velocityScale
+      );
       return;
     }
     const deltaX = this.velocityX * deltaTime;
@@ -461,8 +460,8 @@ export class Human extends Entity {
     if (!this.patrolRoute || this.patrolRoute.length === 0) {
       this.velocityX = 0;
       this.velocityY = 0;
-      if (this.usesPhysics && this.sprite?.setVelocity) {
-        this.sprite.setVelocity(0, 0);
+      if (this.usesPhysics && this.bodySprite?.setVelocity) {
+        this.bodySprite.setVelocity(0, 0);
       }
       return;
     }
@@ -475,10 +474,10 @@ export class Human extends Entity {
     if (distance <= this.waypointThreshold) {
       this.x = target.x;
       this.y = target.y;
-      if (this.usesPhysics && this.sprite) {
-        this.sprite.setPosition(this.x, this.y);
-        if (this.sprite.setVelocity) {
-          this.sprite.setVelocity(0, 0);
+      if (this.usesPhysics && this.bodySprite) {
+        this.bodySprite.setPosition(this.x, this.y);
+        if (this.bodySprite.setVelocity) {
+          this.bodySprite.setVelocity(0, 0);
         }
       }
       this.currentWaypointIndex =
@@ -496,10 +495,10 @@ export class Human extends Entity {
     const clampedStep = Math.min(step, distance);
     this.velocityX = Math.cos(this.rotation) * speed;
     this.velocityY = Math.sin(this.rotation) * speed;
-    if (this.usesPhysics && this.sprite?.setVelocity) {
-      const velocityScale = deltaTime;
+    if (this.usesPhysics && this.bodySprite?.setVelocity) {
+      const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
       const appliedSpeed = deltaTime > 0 ? clampedStep / deltaTime : 0;
-      this.sprite.setVelocity(
+      this.bodySprite.setVelocity(
         Math.cos(this.rotation) * appliedSpeed * velocityScale,
         Math.sin(this.rotation) * appliedSpeed * velocityScale
       );
@@ -521,8 +520,8 @@ export class Human extends Entity {
     this.turnToward(targetAngle, deltaTime);
     this.velocityX = 0;
     this.velocityY = 0;
-    if (this.usesPhysics && this.sprite?.setVelocity) {
-      this.sprite.setVelocity(0, 0);
+    if (this.usesPhysics && this.bodySprite?.setVelocity) {
+      this.bodySprite.setVelocity(0, 0);
     }
     this.attack(target);
     return true;
@@ -537,8 +536,8 @@ export class Human extends Entity {
     if (distance <= CONSTANTS.MELEE_DAMAGE_RANGE) {
       this.velocityX = 0;
       this.velocityY = 0;
-      if (this.usesPhysics && this.sprite?.setVelocity) {
-        this.sprite.setVelocity(0, 0);
+      if (this.usesPhysics && this.bodySprite?.setVelocity) {
+        this.bodySprite.setVelocity(0, 0);
       }
       this.attack(target);
     } else {

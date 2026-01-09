@@ -26,6 +26,8 @@ export class Bullet {
     this.isBullet = true;
     this.trail = [];
     this.trailGraphics = null;
+    this.bodySprite = null;
+    this.sprite = null;
     this.usesPhysics = false;
 
     const textureKey = `bullet-${this.kind}`;
@@ -34,70 +36,87 @@ export class Bullet {
     Entity.ensurePlaceholderTexture(scene, textureKey, BULLET_SIZE, BULLET_SIZE, color);
 
     if (scene.matter) {
-      this.sprite = scene.matter.add.sprite(x, y, textureKey);
-      this.sprite.setSensor(true);
-      if (this.sprite.setIgnoreGravity) {
-        this.sprite.setIgnoreGravity(true);
+      this.bodySprite = scene.matter.add.sprite(x, y, textureKey);
+      this.bodySprite.setSensor(true);
+      if (this.bodySprite.setIgnoreGravity) {
+        this.bodySprite.setIgnoreGravity(true);
       }
-      if (this.sprite.setCircle) {
-        this.sprite.setCircle(BULLET_SIZE / 2);
+      if (this.bodySprite.setCircle) {
+        this.bodySprite.setCircle(BULLET_SIZE / 2);
       }
-      if (this.sprite.setFrictionAir) {
-        this.sprite.setFrictionAir(0);
+      if (this.bodySprite.setFrictionAir) {
+        this.bodySprite.setFrictionAir(0);
       }
       const categories = scene.mapManager?.collisionCategories;
       if (categories) {
-        if (this.sprite.setCollisionCategory) {
-          this.sprite.setCollisionCategory(categories.bullet);
+        if (this.bodySprite.setCollisionCategory) {
+          this.bodySprite.setCollisionCategory(categories.bullet);
         }
-        if (this.sprite.setCollidesWith) {
-          this.sprite.setCollidesWith([categories.building]);
+        if (this.bodySprite.setCollidesWith) {
+          this.bodySprite.setCollidesWith([categories.building]);
         }
       }
-      if (this.sprite.body) {
-        this.sprite.body.label = 'bullet';
+      if (this.bodySprite.body) {
+        this.bodySprite.body.label = 'bullet';
       }
-      if (this.sprite.setData) {
-        this.sprite.setData('entity', this);
-        this.sprite.setData('entityType', 'bullet');
+      if (this.bodySprite.setData) {
+        this.bodySprite.setData('entity', this);
+        this.bodySprite.setData('entityType', 'bullet');
       }
-      if (this.sprite.setVelocity) {
-        this.sprite.setVelocity(this.velocityX, this.velocityY);
+      if (this.bodySprite.setVelocity) {
+        const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
+        this.bodySprite.setVelocity(
+          this.velocityX * velocityScale,
+          this.velocityY * velocityScale
+        );
       }
-      this.usesPhysics = Boolean(this.sprite.body);
-    } else {
-      this.sprite = scene.add.sprite(x, y, textureKey);
+      if (this.bodySprite.setVisible) {
+        this.bodySprite.setVisible(false);
+      }
+      this.usesPhysics = Boolean(this.bodySprite.body);
     }
+
+    this.sprite = scene.add.sprite(x, y, textureKey);
     this.sprite.setOrigin(0.5, 0.5);
 
     this.trailGraphics = scene.add.graphics();
   }
 
-  update(deltaTime) {
+  capturePreviousState() {
+    this.prevX = this.x;
+    this.prevY = this.y;
+  }
+
+  syncFromBody() {
+    if (!this.bodySprite || !this.bodySprite.body) {
+      return;
+    }
+
+    this.x = this.bodySprite.x;
+    this.y = this.bodySprite.y;
+  }
+
+  updateSim(deltaTime) {
     if (!this.isActive) {
       return;
     }
 
-    this.prevX = this.x;
-    this.prevY = this.y;
+    if (this.usesPhysics && this.bodySprite?.setVelocity) {
+      const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
+      this.bodySprite.setVelocity(
+        this.velocityX * velocityScale,
+        this.velocityY * velocityScale
+      );
+      return;
+    }
 
-    if (this.usesPhysics && this.sprite) {
-      if (this.sprite.setVelocity) {
-        const velocityScale = deltaTime;
-        this.sprite.setVelocity(
-          this.velocityX * velocityScale,
-          this.velocityY * velocityScale
-        );
-      }
-      this.x = this.sprite.x;
-      this.y = this.sprite.y;
-    } else {
-      this.x += this.velocityX * deltaTime;
-      this.y += this.velocityY * deltaTime;
+    this.x += this.velocityX * deltaTime;
+    this.y += this.velocityY * deltaTime;
+  }
 
-      if (this.sprite) {
-        this.sprite.setPosition(this.x, this.y);
-      }
+  postSimUpdate(deltaTime) {
+    if (!this.isActive) {
+      return;
     }
 
     this.trail.push({
@@ -112,18 +131,6 @@ export class Bullet {
       segment.life = Math.max(0, segment.life - deltaTime);
     }
     this.trail = this.trail.filter((segment) => segment.life > 0);
-
-    if (this.trailGraphics) {
-      this.trailGraphics.clear();
-      for (const segment of this.trail) {
-        const alpha = segment.life / CONSTANTS.BULLET_TRAIL_FADE_DURATION;
-        this.trailGraphics.lineStyle(2, this.trailColor, alpha);
-        this.trailGraphics.beginPath();
-        this.trailGraphics.moveTo(segment.x1, segment.y1);
-        this.trailGraphics.lineTo(segment.x2, segment.y2);
-        this.trailGraphics.strokePath();
-      }
-    }
 
     if (
       this.x < 0 ||
@@ -143,6 +150,29 @@ export class Bullet {
     }
   }
 
+  updateRender(alpha = 1) {
+    if (!this.sprite) {
+      return;
+    }
+
+    const clampedAlpha = Math.max(0, Math.min(1, alpha));
+    const renderX = this.prevX + (this.x - this.prevX) * clampedAlpha;
+    const renderY = this.prevY + (this.y - this.prevY) * clampedAlpha;
+    this.sprite.setPosition(renderX, renderY);
+
+    if (this.trailGraphics) {
+      this.trailGraphics.clear();
+      for (const segment of this.trail) {
+        const alphaScale = segment.life / CONSTANTS.BULLET_TRAIL_FADE_DURATION;
+        this.trailGraphics.lineStyle(2, this.trailColor, alphaScale);
+        this.trailGraphics.beginPath();
+        this.trailGraphics.moveTo(segment.x1, segment.y1);
+        this.trailGraphics.lineTo(segment.x2, segment.y2);
+        this.trailGraphics.strokePath();
+      }
+    }
+  }
+
   onHit(target) {
     if (!this.isActive || !target || !target.isAlive) {
       return;
@@ -157,6 +187,11 @@ export class Bullet {
 
   deactivate() {
     this.isActive = false;
+
+    if (this.bodySprite) {
+      this.bodySprite.destroy();
+      this.bodySprite = null;
+    }
 
     if (this.sprite) {
       this.sprite.destroy();

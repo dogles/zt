@@ -47,27 +47,24 @@ export class Zombie extends Entity {
     this.biteTarget = null;
     this.lastFacingAngle = null;
     this.collisionRadius = CONSTANTS.ZOMBIE_COLLISION_RADIUS ?? spriteSize / 2;
-    this.usesPhysics = Boolean(this.sprite?.body);
+    this.usesPhysics = Boolean(this.bodySprite?.body);
+    this.syncRenderRotation = false;
   }
 
-  update(deltaTime, inputs) {
+  updateSim(deltaTime, inputs) {
     if (!this.isAlive) {
       return;
     }
 
     const isInvincible = Boolean(this.scene?.debugInvincibleZombies);
-    const usesPhysics = this.usesPhysics && this.sprite?.body;
-
-    if (usesPhysics) {
-      super.update({ syncFromBody: true, syncRotation: false });
-    }
+    const usesPhysics = this.usesPhysics && this.bodySprite?.body;
 
     if (this.isBiting) {
       this.biteTimer = Math.max(0, this.biteTimer - deltaTime);
       this.velocityX = 0;
       this.velocityY = 0;
-      if (usesPhysics && this.sprite?.setVelocity) {
-        this.sprite.setVelocity(0, 0);
+      if (usesPhysics && this.bodySprite?.setVelocity) {
+        this.bodySprite.setVelocity(0, 0);
       }
 
       if (this.biteTarget && this.biteTarget.isAlive) {
@@ -91,7 +88,6 @@ export class Zombie extends Entity {
         return;
       }
 
-      super.update({ syncFromBody: usesPhysics, syncRotation: false });
       this.updateSpriteFacing();
       return;
     }
@@ -126,9 +122,12 @@ export class Zombie extends Entity {
     this.velocityX = Math.cos(this.rotation) * speed;
     this.velocityY = Math.sin(this.rotation) * speed;
 
-    if (usesPhysics && this.sprite?.setVelocity) {
-      const velocityScale = deltaTime;
-      this.sprite.setVelocity(this.velocityX * velocityScale, this.velocityY * velocityScale);
+    if (usesPhysics && this.bodySprite?.setVelocity) {
+      const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
+      this.bodySprite.setVelocity(
+        this.velocityX * velocityScale,
+        this.velocityY * velocityScale
+      );
     } else {
       const deltaX = this.velocityX * deltaTime;
       const deltaY = this.velocityY * deltaTime;
@@ -150,7 +149,6 @@ export class Zombie extends Entity {
       }
     }
 
-    super.update({ syncFromBody: usesPhysics, syncRotation: false });
     this.updateSpriteFacing();
   }
 

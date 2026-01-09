@@ -3,6 +3,10 @@
  * All adjustable game values for ZOMBIETIME prototype
  */
 
+const FIXED_STEP_HZ = 30;
+const FIXED_STEP_SECONDS = 1 / FIXED_STEP_HZ;
+const MATTER_BASE_DELTA = 1000 / FIXED_STEP_HZ;
+
 export const CONSTANTS = {
   // Game world and rendering
   CANVAS_WIDTH: 1920,
@@ -10,6 +14,14 @@ export const CONSTANTS = {
   WORLD_WIDTH: 3840,
   WORLD_HEIGHT: 7680,
   PHYSICS_ENGINE: 'matter', // Using Matter.js for advanced collision and raycasting
+  MATTER_BASE_DELTA,
+  MATTER_VELOCITY_SCALE: FIXED_STEP_SECONDS, // Convert px/sec to distance per fixed step
+
+  // Fixed-step simulation
+  FIXED_STEP_HZ,
+  FIXED_STEP_SECONDS,
+  MAX_SIM_STEPS_PER_FRAME: 5,
+  SNAPSHOT_INTERVAL_STEPS: 3, // 0.1s at 30hz
 
   // Zombie mechanics
   ZOMBIE_SPEED: 256, // pixels/second
@@ -49,7 +61,7 @@ export const CONSTANTS = {
 
   // Bullets and weapons
   BULLET_SPEED: 3000, // pixels/second
-  BULLET_TRAIL_FADE_DURATION: 0.3, // seconds
+  BULLET_TRAIL_FADE_DURATION: 0.5, // seconds
   BULLET_DAMAGE: 100,
 
   // Weapon cooldowns and reload

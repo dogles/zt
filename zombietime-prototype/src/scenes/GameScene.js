@@ -2,6 +2,7 @@
 import { CONSTANTS } from '../constants.js';
 import InputHandler from '../managers/InputHandler.js';
 import EntityManager from '../managers/EntityManager.js';
+import SimulationManager from '../managers/SimulationManager.js';
 import MapManager from '../managers/MapManager.js';
 import Zombie from '../entities/Zombie.js';
 import Human from '../entities/Human.js';
@@ -54,6 +55,17 @@ export default class GameScene extends Phaser.Scene {
 
     // Set world bounds
     this.matter.world.setBounds(0, 0, CONSTANTS.WORLD_WIDTH, CONSTANTS.WORLD_HEIGHT);
+    if (this.matter?.world) {
+      this.matter.world.autoUpdate = false;
+    }
+    const matter = Phaser?.Physics?.Matter?.Matter;
+    if (matter?.Common && matter?.Body) {
+      const baseDelta =
+        CONSTANTS.MATTER_BASE_DELTA ??
+        (CONSTANTS.FIXED_STEP_HZ ? 1000 / CONSTANTS.FIXED_STEP_HZ : 1000 / 60);
+      matter.Common._baseDelta = baseDelta;
+      matter.Body._baseDelta = baseDelta;
+    }
 
     // Step 5: Create a simple repeating floor so camera movement is visible
     const floorTextureKey = 'floor-tile';
@@ -87,6 +99,9 @@ export default class GameScene extends Phaser.Scene {
     // Step 8: Initialize EntityManager
     this.entityManager = new EntityManager(this);
 
+    // Step 19: Initialize SimulationManager
+    this.simulationManager = new SimulationManager(this);
+
     // Step 19: Initialize MapManager and generate map
     this.mapManager = new MapManager(this);
     const mapData = this.mapManager.generateMap(CONSTANTS.MAP_SEED);
@@ -118,8 +133,6 @@ export default class GameScene extends Phaser.Scene {
       this.entityManager.addHuman(human);
     }
     console.log('Humans spawned:', this.entityManager.humans.length);
-    // TODO: Step 15 - Initialize SimulationManager
-
     // Step 5: Setup camera to follow player (will be updated when player zombie exists)
     this.cameras.main.setBounds(0, 0, CONSTANTS.WORLD_WIDTH, CONSTANTS.WORLD_HEIGHT);
     this.cameras.main.setZoom(1);
@@ -146,10 +159,11 @@ export default class GameScene extends Phaser.Scene {
       this.inputHandler.update();
     }
 
-    if (this.entityManager) {
+    if (this.simulationManager) {
+      this.simulationManager.update(dt, this.entityManager, this.inputHandler);
+    } else if (this.entityManager) {
       this.entityManager.updateAll(dt, this.inputHandler);
     }
-    // TODO: Step 15 - Update SimulationManager (snapshots, rewind)
 
     if (this.mapManager && this.entityManager) {
       this.mapManager.updateFog(this.entityManager.zombies);

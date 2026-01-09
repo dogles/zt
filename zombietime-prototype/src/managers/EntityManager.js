@@ -47,17 +47,112 @@ export class EntityManager {
   }
 
   updateAll(deltaTime, inputs) {
+    this.updateSim(deltaTime, inputs);
+    this.syncFromPhysics();
+    this.postPhysicsUpdate(deltaTime);
+    this.updateRender(1);
+  }
+
+  updateSim(deltaTime, inputs) {
+    this.capturePreviousState();
+
     for (const zombie of this.zombies) {
       const inputSource = zombie === this.playerZombie ? inputs : null;
-      zombie.update(deltaTime, inputSource);
+      if (zombie && typeof zombie.updateSim === 'function') {
+        zombie.updateSim(deltaTime, inputSource);
+      }
     }
 
     for (const human of this.humans) {
-      human.update(deltaTime, this.zombies);
+      if (human && typeof human.updateSim === 'function') {
+        human.updateSim(deltaTime, this.zombies);
+      }
     }
 
+    this.updateBulletsSim(deltaTime);
+  }
+
+  postPhysicsUpdate(deltaTime) {
     this.handleBiteCollisions();
-    this.updateBullets(deltaTime);
+    this.updateBulletsPost(deltaTime);
+  }
+
+  updateRender(alpha) {
+    for (const zombie of this.zombies) {
+      if (zombie && typeof zombie.updateRender === 'function') {
+        zombie.updateRender(alpha);
+      }
+    }
+
+    for (const human of this.humans) {
+      if (human && typeof human.updateRender === 'function') {
+        human.updateRender(alpha);
+      }
+    }
+
+    for (const corpse of this.corpses) {
+      if (corpse && typeof corpse.updateRender === 'function') {
+        corpse.updateRender(alpha);
+      }
+    }
+
+    for (const bullet of this.bullets) {
+      if (bullet && typeof bullet.updateRender === 'function') {
+        bullet.updateRender(alpha);
+      }
+    }
+  }
+
+  capturePreviousState() {
+    for (const zombie of this.zombies) {
+      if (zombie && typeof zombie.capturePreviousState === 'function') {
+        zombie.capturePreviousState();
+      }
+    }
+
+    for (const human of this.humans) {
+      if (human && typeof human.capturePreviousState === 'function') {
+        human.capturePreviousState();
+      }
+    }
+
+    for (const corpse of this.corpses) {
+      if (corpse && typeof corpse.capturePreviousState === 'function') {
+        corpse.capturePreviousState();
+      }
+    }
+
+    for (const bullet of this.bullets) {
+      if (bullet && typeof bullet.capturePreviousState === 'function') {
+        bullet.capturePreviousState();
+      }
+    }
+  }
+
+  syncFromPhysics() {
+    for (const zombie of this.zombies) {
+      if (zombie && typeof zombie.syncFromBody === 'function') {
+        zombie.syncFromBody({ syncRotation: false });
+      }
+    }
+
+    for (const human of this.humans) {
+      if (human && typeof human.syncFromBody === 'function') {
+        human.syncFromBody({ syncRotation: false });
+      }
+    }
+
+    for (const corpse of this.corpses) {
+      if (corpse && typeof corpse.syncFromBody === 'function') {
+        corpse.syncFromBody({ syncRotation: false });
+      }
+    }
+
+    for (const bullet of this.bullets) {
+      if (bullet && typeof bullet.syncFromBody === 'function') {
+        bullet.syncFromBody();
+      }
+    }
   }
 
   getOldestUnreanimatedCorpse() {
@@ -95,11 +190,21 @@ export class EntityManager {
     }
   }
 
-  updateBullets(deltaTime) {
+  updateBulletsSim(deltaTime) {
     for (const bullet of this.bullets) {
-      bullet.update(deltaTime);
+      if (bullet && typeof bullet.updateSim === 'function') {
+        bullet.updateSim(deltaTime);
+      }
+    }
+  }
 
-      if (!bullet.isActive) {
+  updateBulletsPost(deltaTime) {
+    for (const bullet of this.bullets) {
+      if (bullet && typeof bullet.postSimUpdate === 'function') {
+        bullet.postSimUpdate(deltaTime);
+      }
+
+      if (!bullet || !bullet.isActive) {
         continue;
       }
 

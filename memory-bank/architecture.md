@@ -44,6 +44,10 @@ zombietime-prototype/
 - `src/scenes/GameScene.js`: Preloads zombie/cop spritesheets and the cop corpse sprite for frame-based rendering.
 - `src/constants.js`: Adds bite and combat tuning (bite range, bullet/melee damage) alongside world sizing and run speed tuning.
 - `src/constants.js`: Defines `ZOMBIE_SPRITE_SIZE` and `HUMAN_SPRITE_SIZE` for consistent in-world sprite sizing.
+- `src/managers/SimulationManager.js`: Drives fixed-step simulation ticks with an accumulator and renders via interpolation.
+- `src/managers/EntityManager.js`: Splits entity updates into simulation and render phases; syncs Matter bodies before render.
+- `src/entities/Entity.js`: Tracks previous sim state and interpolates render state each frame.
+- `src/scenes/GameScene.js`: Disables Matter auto-update and aligns Matter base delta to FIXED_STEP_HZ.
 
 ## Core Classes
 
@@ -412,68 +416,30 @@ zombietime-prototype/
 ---
 
 #### SimulationManager.js
-**Purpose**: Manage game state snapshots and time rewinding
-**Status**: Stub (Implementation starts Step 15)
-**Responsibilities**:
-- Record full game state snapshots at SNAPSHOT_INTERVAL (0.1s)
-- Store snapshots in ordered array with timestamps
-- Manage time rewind animation when zombie dies
-- Orchestrate corpse reanimation sequence
-- Replay previous zombie actions deterministically during rewind
-- Switch to AI control when replay timeline exhausted
-
+**Purpose**: Drive fixed-step simulation ticks, snapshot cadence, and time rewinding
+**Status**: Fixed-step loop implemented; rewind/snapshot system pending
 **Key State**:
+- `accumulator` - Real-time remainder used to determine tick count per frame
+- `simulationStep` - Integer tick counter
+- `simulationTime` - Seconds derived from step count
+- `fixedStepSeconds` - Duration of a sim tick (derived from FIXED_STEP_HZ)
+- `maxStepsPerFrame` - Cap on ticks per render to avoid spirals
+- `alpha` - Interpolation factor between previous/current sim states
 - `snapshots[]` - Array of state snapshots with timestamps
 - `lastSnapshotTime` - Last recorded snapshot timestamp
-- `snapshotInterval` - Record every 0.1s (SNAPSHOT_INTERVAL)
+- `snapshotInterval` - Record every 0.1s
 - `isRewinding` - Currently in rewind animation
 - `rewindTarget` - Snapshot timestamp to rewind to
-- `rewindSpeed` - 4x normal speed for rewind playback (REWIND_SPEED_MULTIPLIER)
-- `rewindProgress` - 0-1 normalized progress of rewind animation
+- `rewindSpeed` - 4x normal speed for rewind playback
 
-**Snapshot Structure**:
-```javascript
-{
-  time: float,              // Game time in seconds
-  zombies: [                // Positions, rotations, health
-    { x, y, rotation, health, isBiting, action }
-  ],
-  humans: [                 // All human state
-    { x, y, rotation, health, type, weapon }
-  ],
-  corpses: [                // All corpse positions
-    { x, y, humanType, createdAt }
-  ],
-  playerZombieId: int       // Which zombie is controlled
-}
-```
-
-**Key Methods** (with implementation steps):
-- `recordSnapshot(entityManager)` - Save full game state (Step 15)
-- `rewindToTime(targetTime, entityManager)` - Begin rewind to timestamp (Step 16)
+**Key Methods**:
+- `update(deltaTime, entityManager, inputHandler)` - Advances fixed-step ticks, steps Matter, syncs physics, and triggers render interpolation
+- `recordSnapshot()` - Save full game state (all entity positions, health, actions) (Step 15)
+- `rewindToTime(targetTime)` - Begin rewind animation to timestamp (Step 16)
 - `replayAction(zombie, action)` - Execute zombie's recorded action deterministically (Step 18)
-- `update(deltaTime, entityManager)` - Update snapshot recording and rewind animation (Steps 15-18)
 - `getSnapshot(time)` - Retrieve snapshot at or before given time (Step 15)
-- `startReanimation(corpse, entityManager)` - Begin rewind sequence for corpse (Step 17)
-- `isRewindComplete()` - Check if rewind animation finished
 
-**Deterministic Behavior** (Step 26):
-- All zombie actions during replay use seeded RNG (seedrandom library)
-- Zombie replay compares current state to recorded state
-- If conditions match, replay action; else fall back to AI
-- Same seed + same starting state = identical gameplay
-
-**Rewind Sequence**:
-1. Player's zombie dies
-2. EntityManager.getOldestUnreanimatedCorpse() finds target
-3. startReanimation() triggered with target corpse
-4. rewindToTime() called for snapshot +1s after corpse creation
-5. Camera pans to corpse location at 4x speed
-6. All previous player zombies replay their recorded actions
-7. When rewind completes, corpse converts to new player zombie
-8. Old zombies switch to AI control if their replay exhausted
-
-**When Modified**: Update when changing snapshot format, rewind speed, or replay logic
+**Deterministic Behavior**: All zombie actions during replay use seeded RNG to ensure identical outcomes on repeated playthroughs (Step 26).
 
 ---
 
@@ -746,8 +712,15 @@ Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded 
 **Implementation**: Step 6 adds mouse position tracking, Step 8 adds running state.
 
 #### SimulationManager.js
-**Purpose**: Manage game state snapshots and time rewinding
+**Purpose**: Drive fixed-step simulation ticks, snapshot cadence, and time rewinding
+**Status**: Fixed-step loop implemented; rewind/snapshot system pending
 **Key State**:
+- `accumulator` - Real-time remainder used to determine tick count per frame
+- `simulationStep` - Integer tick counter
+- `simulationTime` - Seconds derived from step count
+- `fixedStepSeconds` - Duration of a sim tick (derived from FIXED_STEP_HZ)
+- `maxStepsPerFrame` - Cap on ticks per render to avoid spirals
+- `alpha` - Interpolation factor between previous/current sim states
 - `snapshots[]` - Array of state snapshots with timestamps
 - `lastSnapshotTime` - Last recorded snapshot timestamp
 - `snapshotInterval` - Record every 0.1s
@@ -755,11 +728,11 @@ Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded 
 - `rewindTarget` - Snapshot timestamp to rewind to
 - `rewindSpeed` - 4x normal speed for rewind playback
 
-**Key Methods** (stubs):
+**Key Methods**:
+- `update(deltaTime, entityManager, inputHandler)` - Advances fixed-step ticks, steps Matter, syncs physics, and triggers render interpolation
 - `recordSnapshot()` - Save full game state (all entity positions, health, actions) (Step 15)
 - `rewindToTime(targetTime)` - Begin rewind animation to timestamp (Step 16)
 - `replayAction(zombie, action)` - Execute zombie's recorded action deterministically (Step 18)
-- `update(deltaTime)` - Update snapshot recording and rewind animation (Steps 15-18)
 - `getSnapshot(time)` - Retrieve snapshot at or before given time (Step 15)
 
 **Deterministic Behavior**: All zombie actions during replay use seeded RNG to ensure identical outcomes on repeated playthroughs (Step 26).
@@ -812,12 +785,17 @@ Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded 
 ## Data Flow
 
 ### Game Loop
-1. **Input** -> InputHandler polls mouse/keyboard
-2. **Update** -> All entities update position, health, AI
-3. **Collision** -> EntityManager detects overlaps and dispatches callbacks
-4. **Snapshot** -> SimulationManager records state every 0.1s
-5. **Render** -> Phaser renders all sprites
+1. **Input** -> InputHandler polls mouse/keyboard each frame
+2. **Simulation Ticks** -> SimulationManager advances fixed steps (EntityManager updateSim, Matter step, syncFromPhysics)
+3. **Post-Physics** -> EntityManager handles bites, bullet hits, and other per-tick resolution
+4. **Snapshot** -> SimulationManager records state on snapshot cadence
+5. **Render** -> EntityManager interpolates between previous/current sim states for visuals
 6. **Rewind Check** -> If player zombie dead and corpses available, trigger rewind
+
+### Fixed-Step Simulation
+- Simulation runs at FIXED_STEP_HZ with accumulator-driven ticks.
+- Matter base delta is aligned to FIXED_STEP_HZ to keep velocities consistent.
+- Entities maintain previous and current sim state for render interpolation.
 
 ### Rewind Sequence
 1. Player's zombie dies
