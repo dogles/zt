@@ -7,8 +7,8 @@ export const CONSTANTS = {
   // Game world and rendering
   CANVAS_WIDTH: 1920,
   CANVAS_HEIGHT: 1080,
-  WORLD_WIDTH: 3250,
-  WORLD_HEIGHT: 3250,
+  WORLD_WIDTH: 3840,
+  WORLD_HEIGHT: 7680,
   PHYSICS_ENGINE: 'matter', // Using Matter.js for advanced collision and raycasting
 
   // Zombie mechanics
@@ -32,7 +32,7 @@ export const CONSTANTS = {
   SNAPSHOT_INTERVAL: 0.1, // seconds between state snapshots
 
   // Fog of war
-  FOG_VISIBILITY_RADIUS: 256, // pixels around each zombie
+  FOG_VISIBILITY_RADIUS: 512, // pixels around each zombie
   FOG_PERSIST_ACROSS_REWIND: true,
   FOG_BLUR_STEPS: 8,
   FOG_BLUR_MAX_ALPHA: 0.45,
@@ -90,13 +90,13 @@ export const CONSTANTS = {
 
   // Map generation
   MAP_SEED: 'graveyard-001',
-  MAP_BUILDING_COUNT: 15,
+  MAP_BUILDING_COUNT: 40,
   MAP_OBSTACLE_COUNT: 50,
-  MAP_MIN_BUILDING_SIZE: 128,
-  MAP_MAX_BUILDING_SIZE: 768,
+  MAP_MIN_BUILDING_SIZE: 256,
+  MAP_MAX_BUILDING_SIZE: 1024,
   MAP_BUILDING_MIN_SPACING: 64,
-  MAP_OBSTACLE_MIN_SIZE: 50,
-  MAP_OBSTACLE_MAX_SIZE: 100,
+  MAP_OBSTACLE_MIN_SIZE: 64,
+  MAP_OBSTACLE_MAX_SIZE: 256,
   MAP_OBSTACLE_MIN_SPACING: 80,
   MAP_GRID_CELL_SIZE: 32,
   MAP_GRAVEYARD_WIDTH: 260,
