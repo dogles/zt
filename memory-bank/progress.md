@@ -401,3 +401,34 @@ powershell -ExecutionPolicy Bypass -File zombietime-prototype/scripts/build-zomb
  **Step 11** will focus on:
  - Bite system (Step 11)
 
+---
+
+## Phase 5: Map and Environment (Procedural Generation)
+
+### Step 16: Create Map Manager
+**Status**: Completed
+**Date**: January 9, 2026
+
+#### What Was Done
+- Implemented deterministic procedural generation in `MapManager`:
+  - Graveyard spawn zone with reachability flood-fill gate.
+  - Building placement (movement + LOS blockers) with spacing and retry logic.
+  - Low obstacle placement (movement-only blockers).
+  - Walkable grid and reachability grid generation.
+  - Human spawning with weighted distributions, clustering templates, and difficulty bands.
+  - Patrol route generation with route spacing checks.
+- Added seeded RNG via `seedrandom` and wired `scene.rng` for deterministic AI spreads.
+- Integrated MapManager into `GameScene` to spawn player and humans from `MapData`.
+- Added fog-of-war render texture with soft-edge blur brush and constants for tuning.
+- Added debug cheats:
+  - `I` toggles zombie invincibility.
+  - `F` toggles fog-of-war visibility.
+- Added collision radius constants (32px) and sliding collision response against buildings/obstacles.
+- Updated bullets to stop only on LOS blockers (buildings), not low obstacles.
+
+#### Validation Results
+- Deterministic map output with stable seed.
+- Humans spawn on reachable cells outside blockers.
+- Fog-of-war clears around zombies with softened edges.
+- Character movement slides along obstacles without erratic jumps after fix.
+

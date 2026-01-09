@@ -33,12 +33,12 @@ zombietime-prototype/
 ```
 
 ## Recent Implementation Notes (Steps 6-14)
-- `src/entities/Entity.js`: Base entity builds placeholder textures and can create Matter-backed sprites when collisions are needed; syncs position/rotation in `update()`.
+- `src/entities/Entity.js`: Base entity builds placeholder textures and can create Matter-backed sprites when collisions are needed; syncs position/rotation in `update()` and provides `applyMovement()` for sliding collision resolution via MapManager.
 - `src/entities/Zombie.js`: Player zombie movement uses forward motion, mouse-driven rotation, and a run speed multiplier while the mouse is held; now uses a Matter sensor sprite for overlap checks. Bite sequence is implemented with timers and health restore on bite completion.
 - `src/entities/Human.js`: NPCs implement patrol movement, flee/combat AI by type, bite tracking, and weapon handling (melee/ranged). Humans stop moving while reloading or being bitten.
 - `src/entities/Corpse.js`: Corpse entity extends Entity with static Matter sensor bodies and tracks `createdAt`/`humanType` for reanimation ordering.
 - `src/managers/InputHandler.js`: Tracks mouse world position via the camera, button state, and keyboard state; exposes `getMouseAngle` and `isRunning`, with throttled input logging.
-- `src/entities/Bullet.js`: Bullet movement, trails, and obstacle/bounds handling implemented for ranged fire.
+- `src/entities/Bullet.js`: Bullet movement, trails, and building-only collision/bounds handling implemented for ranged fire.
 - `src/managers/EntityManager.js`: Stores zombies, humans, corpses, and bullets; assigns the first zombie as `playerZombie`, updates entities each frame, and handles bite/bullet collision checks.
 - `src/scenes/GameScene.js`: Uses WORLD_WIDTH/WORLD_HEIGHT for bounds, creates a repeating floor tile for visual movement, initializes managers, spawns a player zombie plus sample humans, and includes a debug key to kill a human for corpse validation.
 - `src/scenes/GameScene.js`: Preloads zombie/cop spritesheets and the cop corpse sprite for frame-based rendering.
@@ -238,9 +238,9 @@ zombietime-prototype/
 **Responsibilities**:
 - Travel in straight line at BULLET_SPEED
 - Leave visual trail of particles
-- Collide with obstacles and entities
+- Collide with buildings and entities
 - Deal damage on impact
-- Be destroyed on impact or obstacle collision
+- Be destroyed on impact or when hitting buildings
 
 **Key Properties**:
 - `x, y` - Position
@@ -257,8 +257,8 @@ zombietime-prototype/
 - `destroy()` - Remove from world (Step 14)
 
 **Physics**:
-- Uses Matter.js for collision detection with obstacles and entities
-- Destroyed when hitting first entity or obstacle (not penetrating)
+- Uses MapManager building LOS blockers for world collision, entity checks handled by EntityManager
+- Destroyed when hitting first entity or building (not penetrating)
 - Trails are visual only (don't affect physics)
 
 **Weapon-Specific Behavior**:
@@ -270,7 +270,7 @@ zombietime-prototype/
 **Interaction with Other Classes**:
 - Human: Created and fired by human weapons
 - Zombie: Takes damage on collision
-- MapManager: Blocked by obstacles, uses isBlocked() for raycasting
+- MapManager: Blocked by buildings (LOS blockers) via isBlocked()
 - EntityManager: Tracks all bullets, removes on destruction
 
 ---
@@ -471,7 +471,7 @@ zombietime-prototype/
 
 #### MapManager.js
 **Purpose**: Generate procedural maps and manage fog of war
-**Status**: Stub (Implementation starts Step 19)
+**Status**: Implemented (Steps 19-21)
 **Responsibilities**:
 - Procedurally generate seeded maps (see `procgen-technical-plan.md`)
 - Place rectangular buildings that block movement and LOS
@@ -482,6 +482,7 @@ zombietime-prototype/
 - Apply difficulty scaling based on distance from the graveyard
 - Create and manage fog-of-war visibility system
 - Perform line-of-sight checks for AI targeting
+- Resolve movement collisions with buildings/obstacles via sliding projection
 - Update fog visibility around zombies
 - Persist fog across time rewinds
 
@@ -496,13 +497,14 @@ zombietime-prototype/
 - `mapWidth, mapHeight` - World size
 - `buildings` - Static Matter.js bodies for collision
 
-**Key Methods** (with implementation steps):
-- `generateMap(seed, config)` - Procedurally place buildings, low obstacles, and graveyard (Step 19)
-- `initializeFog()` - Create render texture, initialize full fog (Step 20)
-- `updateFog(zombies)` - Clear fog in radius around each zombie (Step 20)
-- `isBlocked(x1, y1, x2, y2)` - Matter.js raycasting for LOS against LOS blockers (Step 19)
-- `spawnHumans(config)` - Procedurally place humans with weights/clusters (Step 21)
-- `generatePatrolRoute(startX, startY)` - Create waypoint path with collision avoidance (Step 21)
+**Key Methods** (implemented):
+- `generateMap(seed, config)` - Procedurally place buildings, low obstacles, and graveyard
+- `initializeFog()` - Create render texture and soft-edge fog brush
+- `updateFog(zombies)` - Clear fog in radius around each zombie
+- `isBlocked(x1, y1, x2, y2)` - LOS blocked by building rects only
+- `resolveMovement(x, y, dx, dy, radius)` - Slide movement along blockers
+- `spawnHumans(config)` - Procedurally place humans with weights/clusters
+- `generatePatrolRoute(startX, startY)` - Create waypoint path with collision avoidance
 
 **Procedural Generation Algorithm**:
 1. **Graveyard**: Reserve a spawn zone for the initial zombie
@@ -524,8 +526,8 @@ zombietime-prototype/
 - Updated each frame based on all zombie positions
 
 **Line-of-Sight**:
-- Uses Matter.js raycasting between position and target against LOS blockers only
-- Returns true if no obstacles block the line
+- Uses building rectangles as LOS blockers (low obstacles ignored)
+- Returns true if no buildings block the line
 - Used by AI for targeting decisions
 
 **When Modified**: Update when changing procedural generation, fog behavior, or map bounds
@@ -670,7 +672,7 @@ Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded 
 - `update(deltaTime)` - Move, check collisions, update trail (Step 14)
 - `onHit(target)` - Deal damage and deactivate (Step 14)
 
-**Physics**: Uses Matter.js for collision detection with obstacles and entities.
+**Physics**: Uses MapManager building LOS blockers for world collision, entity checks handled by EntityManager.
 
 #### Fire.js
 **Purpose**: Area effect from Molotov weapons
@@ -757,12 +759,13 @@ Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded 
 - `reachableGrid` - Flood-fill result from graveyard
 - `fogOfWar` - Render texture for fog-of-war visibility mask
 
-**Key Methods** (stubs):
-- `generateMap(seed, config)` - Place buildings, low obstacles, and graveyard (Step 19)
-- `initializeFog()` - Create render texture, initialize full fog (Step 20)
-- `updateFog(zombies)` - Clear fog in visibility radius around each zombie, persist across rewinds (Step 20)
-- `isBlocked(x1, y1, x2, y2)` - Matter.js raycasting for LOS against LOS blockers (Step 19)
-- `spawnHumans(config)` - Procedurally place humans with weights/clusters (Step 21)
+**Key Methods** (implemented):
+- `generateMap(seed, config)` - Place buildings, low obstacles, and graveyard
+- `initializeFog()` - Create render texture and soft-edge fog brush
+- `updateFog(zombies)` - Clear fog in visibility radius around each zombie
+- `isBlocked(x1, y1, x2, y2)` - LOS blocked by building rects only
+- `resolveMovement(x, y, dx, dy, radius)` - Slide movement along blockers
+- `spawnHumans(config)` - Procedurally place humans with weights/clusters
 
 **Procedural Generation**: Step 19 implements seeded map placement, Step 21 adds weighted human spawning and patrol routes.
 

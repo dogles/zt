@@ -130,6 +130,7 @@ export class Human extends Entity {
     this.currentWaypointIndex = 0;
     this.waypointThreshold = 8;
     this.lastFacingAngle = null;
+    this.collisionRadius = CONSTANTS.HUMAN_COLLISION_RADIUS ?? spriteSize / 2;
 
     this.weapon = this.createWeapon(type);
   }
@@ -421,8 +422,9 @@ export class Human extends Entity {
   moveForward(speed, deltaTime) {
     this.velocityX = Math.cos(this.rotation) * speed;
     this.velocityY = Math.sin(this.rotation) * speed;
-    this.x += this.velocityX * deltaTime;
-    this.y += this.velocityY * deltaTime;
+    const deltaX = this.velocityX * deltaTime;
+    const deltaY = this.velocityY * deltaTime;
+    this.applyMovement(deltaX, deltaY, deltaTime, this.collisionRadius);
   }
 
   patrol(deltaTime) {
@@ -451,13 +453,13 @@ export class Human extends Entity {
     this.turnToward(targetAngle, deltaTime);
 
     const speed = CONSTANTS.HUMAN_PATROL_SPEED;
-    this.velocityX = Math.cos(this.rotation) * speed;
-    this.velocityY = Math.sin(this.rotation) * speed;
-
     const step = speed * deltaTime;
     const clampedStep = Math.min(step, distance);
-    this.x += Math.cos(this.rotation) * clampedStep;
-    this.y += Math.sin(this.rotation) * clampedStep;
+    this.velocityX = Math.cos(this.rotation) * speed;
+    this.velocityY = Math.sin(this.rotation) * speed;
+    const deltaX = Math.cos(this.rotation) * clampedStep;
+    const deltaY = Math.sin(this.rotation) * clampedStep;
+    this.applyMovement(deltaX, deltaY, deltaTime, this.collisionRadius);
   }
 
   fleeFrom(target, deltaTime) {

@@ -126,6 +126,15 @@ const rectsOverlap = (a, b, padding = 0) => {
   return ax1 < bx2 && ax2 > bx1 && ay1 < by2 && ay2 > by1;
 };
 
+const expandRect = (rect, radius) => {
+  return {
+    x: rect.x - radius,
+    y: rect.y - radius,
+    width: rect.width + radius * 2,
+    height: rect.height + radius * 2,
+  };
+};
+
 const segmentsIntersect = (x1, y1, x2, y2, x3, y3, x4, y4) => {
   const d1x = x2 - x1;
   const d1y = y2 - y1;
@@ -349,6 +358,7 @@ export class MapManager {
     this.scene = scene;
     this.buildings = [];
     this.lowObstacles = [];
+    this.movementBlockers = [];
     this.obstacleBodies = [];
     this.fogOfWar = null;
     this.fogBrush = null;
@@ -796,6 +806,9 @@ export class MapManager {
     this.mapData = mapData;
     this.buildings = mapData.buildings;
     this.lowObstacles = mapData.lowObstacles;
+    this.movementBlockers = [...mapData.buildings, ...mapData.lowObstacles].filter(
+      (rect) => rect.blocksMovement
+    );
 
     this.clearObstacleBodies();
     this.createObstacleBodies(mapData.buildings, DEFAULT_COLORS.building);
@@ -831,6 +844,72 @@ export class MapManager {
       this.scene.matter.add.gameObject(shape, { isStatic: true });
       this.obstacleBodies.push(shape);
     }
+  }
+
+  resolveMovement(x, y, deltaX, deltaY, radius) {
+    if (!this.movementBlockers || this.movementBlockers.length === 0) {
+      return { x: x + deltaX, y: y + deltaY, dx: deltaX, dy: deltaY };
+    }
+
+    const targetX = x + deltaX;
+    const targetY = y + deltaY;
+    let resolvedX = targetX;
+    let resolvedY = targetY;
+    let finalDeltaX = deltaX;
+    let finalDeltaY = deltaY;
+    const epsilon = 0.001;
+
+    if (deltaX !== 0) {
+      let candidateX = resolvedX;
+      for (const rect of this.movementBlockers) {
+        const expanded = expandRect(rect, radius);
+        if (y < expanded.y || y > expanded.y + expanded.height) {
+          continue;
+        }
+        if (deltaX > 0) {
+          if (x < expanded.x && targetX > expanded.x) {
+            candidateX = Math.min(candidateX, expanded.x - epsilon);
+          }
+        } else if (deltaX < 0) {
+          const rightEdge = expanded.x + expanded.width;
+          if (x > rightEdge && targetX < rightEdge) {
+            candidateX = Math.max(candidateX, rightEdge + epsilon);
+          }
+        }
+      }
+
+      if (candidateX !== resolvedX) {
+        resolvedX = candidateX;
+        finalDeltaX = resolvedX - x;
+      }
+    }
+
+    if (deltaY !== 0) {
+      let candidateY = resolvedY;
+      for (const rect of this.movementBlockers) {
+        const expanded = expandRect(rect, radius);
+        if (resolvedX < expanded.x || resolvedX > expanded.x + expanded.width) {
+          continue;
+        }
+        if (deltaY > 0) {
+          if (y < expanded.y && targetY > expanded.y) {
+            candidateY = Math.min(candidateY, expanded.y - epsilon);
+          }
+        } else if (deltaY < 0) {
+          const bottomEdge = expanded.y + expanded.height;
+          if (y > bottomEdge && targetY < bottomEdge) {
+            candidateY = Math.max(candidateY, bottomEdge + epsilon);
+          }
+        }
+      }
+
+      if (candidateY !== resolvedY) {
+        resolvedY = candidateY;
+        finalDeltaY = resolvedY - y;
+      }
+    }
+
+    return { x: resolvedX, y: resolvedY, dx: finalDeltaX, dy: finalDeltaY };
   }
 
   initializeFog() {

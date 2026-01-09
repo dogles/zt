@@ -65,6 +65,37 @@ export class Entity {
     }
   }
 
+  applyMovement(deltaX, deltaY, deltaTime, radius) {
+    const mapManager = this.scene?.mapManager;
+    let nextX = this.x + deltaX;
+    let nextY = this.y + deltaY;
+    let resolvedDeltaX = deltaX;
+    let resolvedDeltaY = deltaY;
+
+    if (mapManager && typeof mapManager.resolveMovement === 'function' && typeof radius === 'number') {
+      const result = mapManager.resolveMovement(this.x, this.y, deltaX, deltaY, radius);
+      nextX = result.x;
+      nextY = result.y;
+      resolvedDeltaX = result.dx;
+      resolvedDeltaY = result.dy;
+    }
+
+    this.x = nextX;
+    this.y = nextY;
+
+    if (
+      typeof deltaTime === 'number' &&
+      deltaTime > 0 &&
+      typeof this.velocityX === 'number' &&
+      typeof this.velocityY === 'number'
+    ) {
+      this.velocityX = resolvedDeltaX / deltaTime;
+      this.velocityY = resolvedDeltaY / deltaTime;
+    }
+
+    return { x: nextX, y: nextY, dx: resolvedDeltaX, dy: resolvedDeltaY };
+  }
+
   destroy() {
     if (this.sprite) {
       this.sprite.destroy();

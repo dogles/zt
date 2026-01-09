@@ -20,6 +20,7 @@ export const CONSTANTS = {
   ZOMBIE_HEALTH_DECAY: 1, // per second
   ZOMBIE_HEALTH_DECAY_DISABLED_DURING_BITE: true,
   ZOMBIE_SPRITE_SIZE: 64, // pixels
+  ZOMBIE_COLLISION_RADIUS: 32, // pixels
 
   // Bite mechanics
   BITE_DURATION: 0.5, // seconds
@@ -44,6 +45,7 @@ export const CONSTANTS = {
   HUMAN_PATROL_SPEED: 50, // pixels/second
   HUMAN_FLEE_SPEED: 80, // pixels/second (must be faster than ZOMBIE_SPEED)
   HUMAN_SPRITE_SIZE: 64, // pixels
+  HUMAN_COLLISION_RADIUS: 32, // pixels
 
   // Bullets and weapons
   BULLET_SPEED: 500, // pixels/second

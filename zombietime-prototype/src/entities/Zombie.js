@@ -33,6 +33,7 @@ export class Zombie extends Entity {
     this.biteTimer = 0;
     this.biteTarget = null;
     this.lastFacingAngle = null;
+    this.collisionRadius = CONSTANTS.ZOMBIE_COLLISION_RADIUS ?? spriteSize / 2;
   }
 
   update(deltaTime, inputs) {
@@ -103,8 +104,9 @@ export class Zombie extends Entity {
     this.velocityX = Math.cos(this.rotation) * speed;
     this.velocityY = Math.sin(this.rotation) * speed;
 
-    this.x += this.velocityX * deltaTime;
-    this.y += this.velocityY * deltaTime;
+    const deltaX = this.velocityX * deltaTime;
+    const deltaY = this.velocityY * deltaTime;
+    this.applyMovement(deltaX, deltaY, deltaTime, this.collisionRadius);
 
     if (!this.isBiting || !CONSTANTS.ZOMBIE_HEALTH_DECAY_DISABLED_DURING_BITE) {
       if (!isInvincible) {
