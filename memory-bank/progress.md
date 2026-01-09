@@ -473,3 +473,27 @@ powershell -ExecutionPolicy Bypass -File zombietime-prototype/scripts/build-zomb
 - Confirmed zombies no longer outrun fleeing humans at default speeds.
 - Verified smooth movement at 30hz with interpolated rendering.
 
+---
+
+## Replay AI Follow-Up
+
+**Status**: Deferred
+
+#### Note
+AI takeover after replay data ends is deferred. When replays are exhausted, zombies will remain stationary until AI behavior is implemented later.
+
+---
+
+## Phase 6: Time Rewinding (Replay Logging)
+
+**Status**: In Progress
+**Date**: January 9, 2026
+
+#### What Was Done
+- Added replay logging for player-controlled zombies and restored logs across rewinds.
+- Implemented replay control mode for previous zombies after rewind; they follow recorded inputs.
+- Zombies remain stationary after replay data ends (AI takeover deferred).
+- Recorded biteStart events and replayed bite actions deterministically during replays.
+- Queued replay bite actions and applied them in post-physics to match live bite timing; replay zombies no longer trigger proximity-based bites.
+- Added a tiny replay bite range tolerance (`REPLAY_BITE_TOLERANCE = 0.05`) to absorb floating point drift after rewinds.
+

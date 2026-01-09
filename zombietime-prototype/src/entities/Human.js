@@ -63,6 +63,24 @@ class RangedWeapon {
       this.reloadRemaining = this.reloadTime;
     }
   }
+
+  getState() {
+    return {
+      type: this.type,
+      cooldownRemaining: this.cooldownRemaining,
+      reloadRemaining: this.reloadRemaining,
+      roundsRemaining: this.roundsRemaining,
+    };
+  }
+
+  applyState(state) {
+    if (!state) {
+      return;
+    }
+    this.cooldownRemaining = state.cooldownRemaining ?? this.cooldownRemaining;
+    this.reloadRemaining = state.reloadRemaining ?? this.reloadRemaining;
+    this.roundsRemaining = state.roundsRemaining ?? this.roundsRemaining;
+  }
 }
 
 class MeleeWeapon {
@@ -85,6 +103,20 @@ class MeleeWeapon {
 
   triggerSwing() {
     this.cooldownRemaining = this.cooldown;
+  }
+
+  getState() {
+    return {
+      type: this.type,
+      cooldownRemaining: this.cooldownRemaining,
+    };
+  }
+
+  applyState(state) {
+    if (!state) {
+      return;
+    }
+    this.cooldownRemaining = state.cooldownRemaining ?? this.cooldownRemaining;
   }
 }
 
@@ -118,7 +150,6 @@ export class Human extends Entity {
           ? [
               scene.mapManager.collisionCategories.building,
               scene.mapManager.collisionCategories.obstacle,
-              scene.mapManager.collisionCategories.actor,
             ]
           : undefined,
       },
@@ -146,6 +177,7 @@ export class Human extends Entity {
     this.collisionRadius = CONSTANTS.HUMAN_COLLISION_RADIUS ?? spriteSize / 2;
     this.usesPhysics = Boolean(this.bodySprite?.body);
     this.syncRenderRotation = false;
+    this.pendingBitingZombieIds = [];
 
     this.weapon = this.createWeapon(type);
   }
@@ -637,6 +669,82 @@ export class Human extends Entity {
     }
 
     this.destroy();
+  }
+
+  serialize() {
+    return {
+      id: this.id,
+      x: this.x,
+      y: this.y,
+      rotation: this.rotation,
+      velocityX: this.velocityX,
+      velocityY: this.velocityY,
+      health: this.health,
+      isAlive: this.isAlive,
+      type: this.type,
+      patrolRoute: this.patrolRoute,
+      currentWaypointIndex: this.currentWaypointIndex,
+      hasThrownMolotov: this.hasThrownMolotov,
+      bitingZombieIds: Array.from(this.bitingZombies).map((zombie) => zombie.id),
+      weaponState: this.weapon?.getState?.() ?? null,
+    };
+  }
+
+  applySnapshot(state) {
+    this.x = state.x;
+    this.y = state.y;
+    this.rotation = state.rotation ?? this.rotation;
+    this.velocityX = state.velocityX ?? 0;
+    this.velocityY = state.velocityY ?? 0;
+    this.health = state.health ?? this.health;
+    this.isAlive = state.isAlive !== false;
+    this.type = state.type ?? this.type;
+    this.patrolRoute = state.patrolRoute ?? this.patrolRoute;
+    this.currentWaypointIndex = state.currentWaypointIndex ?? 0;
+    this.hasThrownMolotov = Boolean(state.hasThrownMolotov);
+    this.pendingBitingZombieIds = Array.isArray(state.bitingZombieIds)
+      ? state.bitingZombieIds
+      : [];
+
+    if (this.weapon && typeof this.weapon.applyState === 'function') {
+      this.weapon.applyState(state.weaponState);
+    }
+
+    if (this.bodySprite?.setPosition) {
+      this.bodySprite.setPosition(this.x, this.y);
+    }
+    if (this.bodySprite?.setVelocity) {
+      const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
+      this.bodySprite.setVelocity(
+        this.velocityX * velocityScale,
+        this.velocityY * velocityScale
+      );
+    }
+
+    this.prevX = this.x;
+    this.prevY = this.y;
+    this.prevRotation = this.rotation;
+
+    if (!this.isAlive) {
+      this.destroy();
+    } else {
+      this.updateSpriteFacing();
+    }
+  }
+
+  resolveSnapshotReferences(entityLookup) {
+    if (!entityLookup || !this.pendingBitingZombieIds?.length) {
+      return;
+    }
+
+    this.bitingZombies.clear();
+    for (const zombieId of this.pendingBitingZombieIds) {
+      const zombie = entityLookup.get(zombieId);
+      if (zombie) {
+        this.bitingZombies.add(zombie);
+      }
+    }
+    this.pendingBitingZombieIds = [];
   }
 }
 

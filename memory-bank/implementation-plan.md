@@ -154,6 +154,8 @@ During rewinds, replay previous zombie actions deterministically. Switch to AI w
 
 **Validation Test**: After reanimation, verify previous zombies replay their recorded actions exactly. Confirm AI takeover when timeline exhausted.
 
+**Note**: AI takeover after replay ends is deferred; zombies will remain stationary once their replay data ends until AI behavior is implemented later.
+
 ## Phase 7: Advanced Features
 
 ### Step 23: Add Weapon Variety
@@ -194,7 +196,7 @@ Play through a complete game loop: infect humans, die, rewind, reanimate, build 
 **Validation Test**: Successfully complete a full game session without crashes or logic errors. Confirm all mechanics interact correctly.
 
 ### Step 30: Documentation Update
-Update `copilot-instructions.md` with any new patterns discovered during implementation.
+Update `AGENTS.md` with any new patterns discovered during implementation.
 
 **Validation Test**: Review the instructions file and verify it accurately reflects the implemented codebase.
 

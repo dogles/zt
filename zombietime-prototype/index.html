@@ -5,9 +5,91 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ZOMBIETIME Prototype</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+
+      body {
+        margin: 0;
+        background: #0d0f12;
+        color: #dfe6ee;
+        font-family: "Cascadia Mono", "Consolas", "Courier New", monospace;
+      }
+
+      #debug-sidebar {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: 260px;
+        height: 100vh;
+        padding: 16px 18px;
+        background: linear-gradient(180deg, #1a1f2b 0%, #10141b 60%, #0d0f12 100%);
+        border-left: 1px solid #2b3345;
+        box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+        box-sizing: border-box;
+        z-index: 10;
+      }
+
+      #debug-sidebar h2 {
+        margin: 0 0 12px;
+        font-size: 16px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      #debug-sidebar ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      #debug-sidebar li {
+        font-size: 13px;
+        line-height: 1.35;
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+      }
+
+      #debug-sidebar .key {
+        display: inline-block;
+        min-width: 54px;
+        padding: 2px 6px;
+        border: 1px solid #3a4257;
+        border-radius: 6px;
+        background: #151a24;
+        color: #7bdcff;
+        text-align: center;
+        font-weight: 600;
+      }
+
+      #debug-sidebar .note {
+        margin-top: 12px;
+        font-size: 12px;
+        color: #9aa6b2;
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>
+    <aside id="debug-sidebar" role="complementary" aria-label="Debug controls">
+      <h2>Cheat / Debug</h2>
+      <ul>
+        <li><span class="key">D</span>Toggle Matter debug draw</li>
+        <li><span class="key">L</span>Log scene status</li>
+        <li><span class="key">K</span>Kill nearest human</li>
+        <li><span class="key">I</span>Toggle zombie invincibility</li>
+        <li><span class="key">F</span>Toggle fog visibility</li>
+        <li><span class="key">R</span>Hold to rewind, release to replay</li>
+        <li><span class="key">N</span>Restart with same seed</li>
+        <li><span class="key">Shift+N</span>Restart with new seed</li>
+      </ul>
+      <div class="note">While rewinding: click + drag to pan camera.</div>
+    </aside>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

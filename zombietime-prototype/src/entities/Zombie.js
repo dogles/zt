@@ -25,7 +25,6 @@ export class Zombie extends Entity {
           ? [
               scene.mapManager.collisionCategories.building,
               scene.mapManager.collisionCategories.obstacle,
-              scene.mapManager.collisionCategories.actor,
             ]
           : undefined,
       },
@@ -49,6 +48,16 @@ export class Zombie extends Entity {
     this.collisionRadius = CONSTANTS.ZOMBIE_COLLISION_RADIUS ?? spriteSize / 2;
     this.usesPhysics = Boolean(this.bodySprite?.body);
     this.syncRenderRotation = false;
+    this.pendingBiteTargetId = null;
+    this.controlMode = 'player';
+    this.spawnTime = scene?.simulationManager?.simulationTime ?? 0;
+    this.deathTime = null;
+    this.actionLog = null;
+    this.replayIndex = 0;
+    this.lastReplayElapsed = -Infinity;
+    this.lastInputAction = null;
+    this.replayInvalidated = false;
+    this.pendingReplayBites = [];
   }
 
   updateSim(deltaTime, inputs) {
@@ -92,32 +101,59 @@ export class Zombie extends Entity {
       return;
     }
 
-    if (inputs) {
-      const targetAngle = inputs.getMouseAngle(this.x, this.y);
-      const isRunning = inputs.isRunning();
-      const baseRotationSpeed = (CONSTANTS.ZOMBIE_ROTATION_SPEED * Math.PI) / 180;
-      const rotationSpeed = isRunning
-        ? baseRotationSpeed * CONSTANTS.ZOMBIE_RUNNING_ROTATION_REDUCTION
-        : baseRotationSpeed;
-      const maxTurn = rotationSpeed * deltaTime;
-      const angleDiff = Math.atan2(
-        Math.sin(targetAngle - this.rotation),
-        Math.cos(targetAngle - this.rotation)
-      );
-
-      if (Math.abs(angleDiff) <= maxTurn) {
-        this.rotation = targetAngle;
-      } else {
-        this.rotation += Math.sign(angleDiff) * maxTurn;
-      }
-
-      this.rotation = Math.atan2(Math.sin(this.rotation), Math.cos(this.rotation));
+    if (this.controlMode === 'ai') {
+      this.stopMovement();
+      this.updateSpriteFacing();
+      return;
     }
 
-    const speedMultiplier =
-      inputs && inputs.isRunning()
-        ? CONSTANTS.ZOMBIE_RUN_SPEED_MULTIPLIER
-        : 1;
+    let targetAngle = this.rotation;
+    let isRunning = false;
+    const simTime = this.scene?.simulationManager?.simulationTime ?? 0;
+    const elapsed = simTime - this.spawnTime;
+
+    if (this.controlMode === 'replay') {
+      if (typeof this.deathTime === 'number' && elapsed >= this.deathTime) {
+        this.setControlMode('ai');
+        this.stopMovement();
+        this.updateSpriteFacing();
+        return;
+      }
+
+      const replayInput = this.processReplayActions(elapsed);
+      if (replayInput) {
+        targetAngle = replayInput.angle;
+        isRunning = replayInput.isRunning;
+      } else {
+        this.stopMovement();
+        this.updateSpriteFacing();
+        return;
+      }
+    } else if (inputs) {
+      targetAngle = inputs.getMouseAngle(this.x, this.y);
+      isRunning = inputs.isRunning();
+      this.recordInputAction(elapsed, targetAngle, isRunning);
+    }
+
+    const baseRotationSpeed = (CONSTANTS.ZOMBIE_ROTATION_SPEED * Math.PI) / 180;
+    const rotationSpeed = isRunning
+      ? baseRotationSpeed * CONSTANTS.ZOMBIE_RUNNING_ROTATION_REDUCTION
+      : baseRotationSpeed;
+    const maxTurn = rotationSpeed * deltaTime;
+    const angleDiff = Math.atan2(
+      Math.sin(targetAngle - this.rotation),
+      Math.cos(targetAngle - this.rotation)
+    );
+
+    if (Math.abs(angleDiff) <= maxTurn) {
+      this.rotation = targetAngle;
+    } else {
+      this.rotation += Math.sign(angleDiff) * maxTurn;
+    }
+
+    this.rotation = Math.atan2(Math.sin(this.rotation), Math.cos(this.rotation));
+
+    const speedMultiplier = isRunning ? CONSTANTS.ZOMBIE_RUN_SPEED_MULTIPLIER : 1;
     const speed = CONSTANTS.ZOMBIE_SPEED * speedMultiplier;
     this.velocityX = Math.cos(this.rotation) * speed;
     this.velocityY = Math.sin(this.rotation) * speed;
@@ -165,11 +201,16 @@ export class Zombie extends Entity {
       return;
     }
 
+    const wasBiting = this.isBiting;
     this.isBiting = true;
     this.biteTarget = human;
     this.biteTimer = CONSTANTS.BITE_DURATION;
     this.velocityX = 0;
     this.velocityY = 0;
+
+    if (!wasBiting) {
+      this.recordBiteStart(human);
+    }
   }
 
   finishBite() {
@@ -231,6 +272,12 @@ export class Zombie extends Entity {
 
     this.isBiting = false;
     this.biteTimer = 0;
+
+    if (this.controlMode === 'player') {
+      const simTime = this.scene?.simulationManager?.simulationTime ?? 0;
+      this.deathTime = Math.max(0, simTime - this.spawnTime);
+      this.scene?.simulationManager?.recordZombieDeath?.(this);
+    }
 
     if (this.sprite && this.sprite.setTint) {
       this.sprite.setTint(0x4a4a4a);
@@ -295,6 +342,318 @@ export class Zombie extends Entity {
   replay(action) {
     // This method will be implemented in Step 18
     // - Replay recorded action during rewind
+  }
+
+  stopMovement() {
+    this.velocityX = 0;
+    this.velocityY = 0;
+    if (this.usesPhysics && this.bodySprite?.setVelocity) {
+      this.bodySprite.setVelocity(0, 0);
+    }
+  }
+
+  setControlMode(mode) {
+    this.controlMode = mode;
+    if (mode === 'replay') {
+      this.replayIndex = 0;
+      this.lastReplayElapsed = -Infinity;
+      this.lastInputAction = null;
+      this.replayInvalidated = false;
+      this.pendingReplayBites = [];
+    }
+  }
+
+  primeReplay(elapsed) {
+    if (!this.actionLog || !Array.isArray(this.actionLog.actions)) {
+      return;
+    }
+
+    const actions = this.actionLog.actions;
+    let lastInput = null;
+    let index = 0;
+
+    while (index < actions.length && actions[index].time <= elapsed) {
+      if (actions[index].type === 'input') {
+        lastInput = actions[index];
+      }
+      index += 1;
+    }
+
+    this.replayIndex = index;
+    this.lastReplayElapsed = elapsed;
+    this.lastInputAction = lastInput;
+    this.replayInvalidated = false;
+    this.pendingReplayBites = [];
+  }
+
+  attachReplayLog(log) {
+    if (!log) {
+      return;
+    }
+    this.actionLog = log;
+    if (typeof log.spawnTime === 'number') {
+      this.spawnTime = log.spawnTime;
+    }
+    if (typeof log.deathTime === 'number') {
+      this.deathTime = log.deathTime;
+    }
+  }
+
+  recordInputAction(elapsed, angle, isRunning) {
+    if (this.controlMode !== 'player') {
+      return;
+    }
+
+    if (!this.actionLog || !Array.isArray(this.actionLog.actions)) {
+      return;
+    }
+
+    const actions = this.actionLog.actions;
+    const last = this.getLastInputAction(actions);
+    const angleEps = CONSTANTS.REPLAY_ANGLE_EPS ?? 0.03;
+    const angleDiff = last
+      ? Math.abs(
+          Math.atan2(Math.sin(angle - last.angle), Math.cos(angle - last.angle))
+        )
+      : Infinity;
+    const runChanged = !last || last.isRunning !== isRunning;
+    const angleChanged = !last || angleDiff >= angleEps;
+
+    if (angleChanged || runChanged) {
+      actions.push({
+        time: Math.max(0, elapsed),
+        type: 'input',
+        angle,
+        isRunning,
+      });
+    }
+  }
+
+  recordBiteStart(human) {
+    if (this.controlMode !== 'player') {
+      return;
+    }
+
+    if (!human || !Number.isInteger(human.id)) {
+      return;
+    }
+
+    if (!this.actionLog) {
+      this.scene?.simulationManager?.startZombieLog?.(this);
+    }
+
+    if (!this.actionLog || !Array.isArray(this.actionLog.actions)) {
+      return;
+    }
+
+    const simTime = this.scene?.simulationManager?.simulationTime ?? 0;
+    const elapsed = simTime - this.spawnTime;
+    this.actionLog.actions.push({
+      time: Math.max(0, elapsed),
+      type: 'biteStart',
+      targetId: human.id,
+    });
+  }
+
+  getLastInputAction(actions) {
+    for (let i = actions.length - 1; i >= 0; i -= 1) {
+      if (actions[i].type === 'input') {
+        return actions[i];
+      }
+    }
+    return null;
+  }
+
+  processReplayActions(elapsed) {
+    if (!this.actionLog || !Array.isArray(this.actionLog.actions)) {
+      return null;
+    }
+
+    if (this.replayInvalidated) {
+      return this.lastInputAction;
+    }
+
+    if (elapsed < this.lastReplayElapsed) {
+      this.replayIndex = 0;
+      this.lastInputAction = null;
+    }
+
+    const actions = this.actionLog.actions;
+    while (this.replayIndex < actions.length && actions[this.replayIndex].time <= elapsed) {
+      const action = actions[this.replayIndex];
+      if (action.type === 'input') {
+        this.lastInputAction = action;
+      } else if (action.type === 'biteStart') {
+        this.queueReplayBite(action);
+      }
+      this.replayIndex += 1;
+    }
+
+    this.lastReplayElapsed = elapsed;
+    return this.lastInputAction;
+  }
+
+  queueReplayBite(action) {
+    if (!action) {
+      return;
+    }
+
+    if (!this.pendingReplayBites) {
+      this.pendingReplayBites = [];
+    }
+
+    this.pendingReplayBites.push(action);
+  }
+
+  consumeReplayBites() {
+    if (
+      this.controlMode !== 'replay' ||
+      this.replayInvalidated ||
+      !this.pendingReplayBites ||
+      this.pendingReplayBites.length === 0
+    ) {
+      return;
+    }
+
+    if (this.isBiting) {
+      return;
+    }
+
+    while (this.pendingReplayBites.length > 0) {
+      const action = this.pendingReplayBites.shift();
+      if (!this.handleReplayBite(action)) {
+        this.pendingReplayBites = [];
+        this.invalidateReplay();
+        break;
+      }
+    }
+  }
+
+  handleReplayBite(action) {
+    if (!action || !Number.isInteger(action.targetId)) {
+      return false;
+    }
+
+    if (this.isBiting) {
+      return false;
+    }
+
+    const target = this.scene?.entityManager?.getHumanById?.(action.targetId);
+    if (!target || !target.isAlive) {
+      console.warn('Replay bite target not found or not alive:', action.targetId);
+      return false;
+    }
+
+    const dx = target.x - this.x;
+    const dy = target.y - this.y;
+    const distanceSq = dx * dx + dy * dy;
+    const zombieRadius = this.collisionRadius ?? 0;
+    const humanRadius = target.collisionRadius ?? 0;
+    const biteRange = zombieRadius + humanRadius + CONSTANTS.BITE_RANGE;
+    const biteTolerance = CONSTANTS.REPLAY_BITE_TOLERANCE ?? 0;
+    const allowedRange = biteRange + biteTolerance;
+    if (distanceSq > allowedRange * allowedRange) {
+      console.warn(
+        'Replay bite target out of range:',
+        action.targetId,
+        Math.sqrt(distanceSq),
+        '>',
+        allowedRange
+      );
+      return false;
+    }
+
+    this.bite(target);
+    return true;
+  }
+
+  invalidateReplay() {
+    this.replayInvalidated = true;
+    this.setControlMode('ai');
+    this.stopMovement();
+  }
+
+  serialize() {
+    return {
+      id: this.id,
+      x: this.x,
+      y: this.y,
+      rotation: this.rotation,
+      velocityX: this.velocityX,
+      velocityY: this.velocityY,
+      health: this.health,
+      isAlive: this.isAlive,
+      isBiting: this.isBiting,
+      biteTimer: this.biteTimer,
+      biteTargetId: this.biteTarget?.id ?? null,
+      controlMode: this.controlMode,
+      spawnTime: this.spawnTime,
+      deathTime: this.deathTime,
+    };
+  }
+
+  applySnapshot(state) {
+    this.x = state.x;
+    this.y = state.y;
+    this.rotation = state.rotation ?? this.rotation;
+    this.velocityX = state.velocityX ?? 0;
+    this.velocityY = state.velocityY ?? 0;
+    this.health = state.health ?? this.health;
+    this.isAlive = state.isAlive !== false;
+    this.isBiting = Boolean(state.isBiting);
+    this.biteTimer = state.biteTimer ?? 0;
+    this.pendingBiteTargetId = state.biteTargetId ?? null;
+    this.controlMode = state.controlMode ?? this.controlMode;
+    this.spawnTime = state.spawnTime ?? this.spawnTime;
+    this.deathTime = state.deathTime ?? this.deathTime;
+    this.replayIndex = 0;
+    this.lastReplayElapsed = -Infinity;
+    this.lastInputAction = null;
+    this.replayInvalidated = false;
+    this.pendingReplayBites = [];
+
+    if (this.bodySprite?.setPosition) {
+      this.bodySprite.setPosition(this.x, this.y);
+    }
+    if (this.bodySprite?.setVelocity) {
+      const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
+      this.bodySprite.setVelocity(
+        this.velocityX * velocityScale,
+        this.velocityY * velocityScale
+      );
+    }
+
+    this.prevX = this.x;
+    this.prevY = this.y;
+    this.prevRotation = this.rotation;
+
+    if (this.sprite) {
+      if (!this.isAlive) {
+        this.sprite.setTint(0x4a4a4a);
+      } else if (this.sprite.clearTint) {
+        this.sprite.clearTint();
+      }
+    }
+
+    this.updateSpriteFacing();
+  }
+
+  resolveSnapshotReferences(entityLookup) {
+    if (!entityLookup || this.pendingBiteTargetId == null) {
+      return;
+    }
+
+    const target = entityLookup.get(this.pendingBiteTargetId) ?? null;
+    if (!target) {
+      this.isBiting = false;
+      this.biteTimer = 0;
+      this.biteTarget = null;
+      this.pendingBiteTargetId = null;
+      return;
+    }
+
+    this.biteTarget = target;
+    this.pendingBiteTargetId = null;
   }
 }
 

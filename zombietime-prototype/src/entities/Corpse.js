@@ -33,7 +33,13 @@ export class Corpse extends Entity {
     }
 
     this.humanType = humanType;
-    this.createdAt = scene?.time?.now ?? Date.now();
+    const simTime = scene?.simulationManager?.simulationTime;
+    if (typeof simTime === 'number' && Number.isFinite(simTime)) {
+      this.createdAt = simTime;
+    } else {
+      const nowMs = scene?.time?.now ?? Date.now();
+      this.createdAt = nowMs / 1000;
+    }
     this.hasBeenReanimated = false;
   }
 
@@ -52,6 +58,37 @@ export class Corpse extends Entity {
     // This method will be implemented in Step 23
     // - Check if destroyed by fire
     return false;
+  }
+
+  serialize() {
+    return {
+      id: this.id,
+      x: this.x,
+      y: this.y,
+      humanType: this.humanType,
+      createdAt: this.createdAt,
+      hasBeenReanimated: this.hasBeenReanimated,
+    };
+  }
+
+  applySnapshot(state) {
+    this.x = state.x;
+    this.y = state.y;
+    this.humanType = state.humanType ?? this.humanType;
+    this.createdAt = state.createdAt ?? this.createdAt;
+    this.hasBeenReanimated = Boolean(state.hasBeenReanimated);
+
+    if (this.bodySprite?.setPosition) {
+      this.bodySprite.setPosition(this.x, this.y);
+    }
+
+    this.prevX = this.x;
+    this.prevY = this.y;
+    this.prevRotation = this.rotation;
+
+    if (this.hasBeenReanimated) {
+      this.destroy();
+    }
   }
 }
 

@@ -28,6 +28,24 @@ export default class GameScene extends Phaser.Scene {
     this.rng = null;
     this.debugInvincibleZombies = false;
     this.debugHideFog = false;
+    this.mapSeed = null;
+    this.isDetached = false;
+    this.isDraggingCamera = false;
+    this.dragStart = null;
+    this.dragCameraStart = null;
+    this.clockText = null;
+    this.wasDetachedOnRewind = false;
+    this.isRewindHeld = false;
+  }
+
+  init(data) {
+    this.mapSeed = data?.seed ?? this.mapSeed ?? CONSTANTS.MAP_SEED;
+    this.isDetached = false;
+    this.isDraggingCamera = false;
+    this.dragStart = null;
+    this.dragCameraStart = null;
+    this.isRewindHeld = false;
+    this.wasDetachedOnRewind = false;
   }
 
   /**
@@ -104,7 +122,8 @@ export default class GameScene extends Phaser.Scene {
 
     // Step 19: Initialize MapManager and generate map
     this.mapManager = new MapManager(this);
-    const mapData = this.mapManager.generateMap(CONSTANTS.MAP_SEED);
+    const mapSeed = this.mapSeed ?? CONSTANTS.MAP_SEED;
+    const mapData = this.mapManager.generateMap(mapSeed);
     this.rng = this.mapManager.rng;
     if (this.mapManager.setFogHidden) {
       this.mapManager.setFogHidden(this.debugHideFog);
@@ -141,8 +160,18 @@ export default class GameScene extends Phaser.Scene {
     }
     console.log('Camera configured');
 
+    this.clockText = this.add
+      .text(16, 16, '00:00', {
+        fontFamily: 'Courier New',
+        fontSize: '16px',
+        color: '#f5f5f5',
+      })
+      .setScrollFactor(0)
+      .setDepth(20);
+
     // Initialize event listeners for debugging
     this.setupDebugKeybinds();
+    this.setupCameraDrag();
     
     console.log('GameScene fully initialized');
   }
@@ -167,6 +196,11 @@ export default class GameScene extends Phaser.Scene {
 
     if (this.mapManager && this.entityManager) {
       this.mapManager.updateFog(this.entityManager.zombies);
+    }
+
+    if (this.clockText && this.simulationManager) {
+      const displayTime = this.simulationManager.getDisplayTime();
+      this.clockText.setText(this.formatClock(displayTime));
     }
   }
 
@@ -243,6 +277,123 @@ export default class GameScene extends Phaser.Scene {
       }
       console.log('Debug: fog of war', this.debugHideFog ? 'HIDDEN' : 'VISIBLE');
     });
+
+    // Hold 'R' to rewind; release to replay
+    this.input.keyboard.on('keydown-R', () => {
+      if (this.isRewindHeld) {
+        return;
+      }
+      this.isRewindHeld = true;
+      this.beginManualRewind();
+    });
+
+    this.input.keyboard.on('keyup-R', () => {
+      if (!this.isRewindHeld) {
+        return;
+      }
+      this.isRewindHeld = false;
+      this.endManualRewind();
+    });
+
+    // Press 'N' to restart with same seed, Shift+N for a new seed
+    this.input.keyboard.on('keydown-N', (event) => {
+      this.restartCheat(event);
+    });
+  }
+
+  setupCameraDrag() {
+    this.input.on('pointerdown', (pointer) => {
+      if (!this.isDetached) {
+        return;
+      }
+      this.isDraggingCamera = true;
+      this.dragStart = { x: pointer.x, y: pointer.y };
+      this.dragCameraStart = {
+        x: this.cameras.main.scrollX,
+        y: this.cameras.main.scrollY,
+      };
+    });
+
+    this.input.on('pointerup', () => {
+      this.isDraggingCamera = false;
+      this.dragStart = null;
+      this.dragCameraStart = null;
+    });
+
+    this.input.on('pointermove', (pointer) => {
+      if (!this.isDetached || !this.isDraggingCamera || !pointer.isDown) {
+        return;
+      }
+      const dx = pointer.x - this.dragStart.x;
+      const dy = pointer.y - this.dragStart.y;
+      this.cameras.main.scrollX = this.dragCameraStart.x - dx;
+      this.cameras.main.scrollY = this.dragCameraStart.y - dy;
+    });
+  }
+
+  detachFromPlayer() {
+    this.isDetached = true;
+    this.cameras.main.stopFollow();
+  }
+
+  attachToZombie(zombie) {
+    if (!zombie || !zombie.sprite) {
+      return;
+    }
+    this.isDetached = false;
+    if (this.entityManager) {
+      this.entityManager.playerZombie = zombie;
+    }
+    this.cameras.main.startFollow(zombie.sprite);
+  }
+
+  beginManualRewind() {
+    if (!this.simulationManager) {
+      return;
+    }
+
+    this.detachFromPlayer();
+    this.simulationManager.beginManualRewind(this.entityManager);
+  }
+
+  endManualRewind() {
+    if (!this.simulationManager) {
+      return;
+    }
+
+    this.simulationManager.endManualRewind(this.entityManager);
+  }
+
+  restartCheat(event) {
+    const useNewSeed = Boolean(event?.shiftKey);
+    let seed = this.mapSeed ?? CONSTANTS.MAP_SEED;
+    if (useNewSeed) {
+      seed = `graveyard-${Date.now().toString(36)}`;
+    }
+    console.log('Cheat: restarting scene', { seed });
+    this.scene.restart({ seed });
+  }
+
+  formatClock(seconds = 0) {
+    const clamped = Math.max(0, seconds);
+    const minutes = Math.floor(clamped / 60);
+    const secs = Math.floor(clamped % 60);
+    return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
+  onRewindStart() {
+    this.wasDetachedOnRewind = this.isDetached;
+    this.detachFromPlayer();
+  }
+
+  onRewindComplete() {
+    if (this.wasDetachedOnRewind) {
+      return;
+    }
+    const zombie = this.entityManager?.playerZombie;
+    if (zombie) {
+      this.attachToZombie(zombie);
+    }
   }
 
   handleMatterCollision(event) {

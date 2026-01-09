@@ -42,6 +42,10 @@ export const CONSTANTS = {
   // Rewind mechanics
   REWIND_SPEED_MULTIPLIER: 4,
   SNAPSHOT_INTERVAL: 0.1, // seconds between state snapshots
+  REWIND_TARGET_OFFSET: 1.0, // seconds after corpse creation to rewind to
+  CHEAT_REWIND_RATE: 4, // seconds rewound per second while holding the key
+  REPLAY_ANGLE_EPS: 0.03, // radians threshold for recording new replay input
+  REPLAY_BITE_TOLERANCE: 0.05, // pixels of replay leniency for bite range checks
 
   // Fog of war
   FOG_VISIBILITY_RADIUS: 512, // pixels around each zombie

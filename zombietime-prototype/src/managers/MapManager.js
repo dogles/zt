@@ -68,10 +68,7 @@ const buildConfig = (seed, overrides = {}) => {
   };
 };
 
-const createRng = (seed) => {
-  const rng = seedrandom(String(seed));
-  return () => rng();
-};
+const createRng = (seed) => seedrandom(String(seed), { state: true });
 
 const randomInt = (rng, min, max) => {
   return Math.floor(rng() * (max - min + 1)) + min;
@@ -382,6 +379,20 @@ export class MapManager {
       actor: world.nextCategory(),
       bullet: world.nextCategory(),
     };
+  }
+
+  getRngState() {
+    if (this.rng && typeof this.rng.state === 'function') {
+      return this.rng.state();
+    }
+    return null;
+  }
+
+  setRngState(state) {
+    if (!state) {
+      return;
+    }
+    this.rng = seedrandom('', { state });
   }
 
   generateMap(seed = DEFAULT_SEED, overrides = {}) {

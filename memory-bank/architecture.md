@@ -787,7 +787,7 @@ Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded 
 ### Game Loop
 1. **Input** -> InputHandler polls mouse/keyboard each frame
 2. **Simulation Ticks** -> SimulationManager advances fixed steps (EntityManager updateSim, Matter step, syncFromPhysics)
-3. **Post-Physics** -> EntityManager handles bites, bullet hits, and other per-tick resolution
+3. **Post-Physics** -> EntityManager handles replay bite consumption, live bite proximity checks, bullet hits, and other per-tick resolution
 4. **Snapshot** -> SimulationManager records state on snapshot cadence
 5. **Render** -> EntityManager interpolates between previous/current sim states for visuals
 6. **Rewind Check** -> If player zombie dead and corpses available, trigger rewind
@@ -815,11 +815,22 @@ Matter.js handles:
 - Bullet-entity collisions (damage, destroy)
 - Fire-entity overlap (damage, destroy corpse)
 
+Replay bite notes:
+- Replay bite actions are queued from action logs and applied in post-physics so timing matches live bite resolution.
+- Replay-controlled zombies skip proximity-based bite checks to avoid double-triggering.
+- Bite range checks use a small `REPLAY_BITE_TOLERANCE` to absorb floating point drift during rewind/replay.
+
 ### Determinism
 - All AI decisions use seeded random number generator (seedrandom library)
 - Zombie replay compares current state to recorded state
 - If conditions match, replay action; else fall back to AI
 - Same seed + same starting state = identical gameplay
+
+## Replay Pitfalls
+- **Ordering matters**: Replay bite actions must be applied after movement/physics (post-physics) to match live bite timing.
+- **Avoid double triggers**: Replay-controlled zombies should skip proximity-based bite checks so only logged bites fire.
+- **Float drift**: Subpixel variance after rewinds can cause range checks to fail; allow a tiny `REPLAY_BITE_TOLERANCE`.
+- **Replay exhaustion**: When replay data ends, zombies remain stationary (AI takeover deferred).
 
 ## Implementation Roadmap
 

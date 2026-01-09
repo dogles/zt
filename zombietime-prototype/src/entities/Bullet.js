@@ -24,8 +24,6 @@ export class Bullet {
     this.owner = options.owner ?? null;
     this.kind = options.kind ?? 'bullet';
     this.isBullet = true;
-    this.trail = [];
-    this.trailGraphics = null;
     this.bodySprite = null;
     this.sprite = null;
     this.usesPhysics = false;
@@ -79,7 +77,7 @@ export class Bullet {
     this.sprite = scene.add.sprite(x, y, textureKey);
     this.sprite.setOrigin(0.5, 0.5);
 
-    this.trailGraphics = scene.add.graphics();
+    this.pendingOwnerId = null;
   }
 
   capturePreviousState() {
@@ -119,18 +117,18 @@ export class Bullet {
       return;
     }
 
-    this.trail.push({
-      x1: this.prevX,
-      y1: this.prevY,
-      x2: this.x,
-      y2: this.y,
-      life: CONSTANTS.BULLET_TRAIL_FADE_DURATION,
-    });
-
-    for (const segment of this.trail) {
-      segment.life = Math.max(0, segment.life - deltaTime);
+    const entityManager = this.scene?.entityManager;
+    if (entityManager && typeof entityManager.addBulletTrailSegment === 'function') {
+      entityManager.addBulletTrailSegment({
+        x1: this.prevX,
+        y1: this.prevY,
+        x2: this.x,
+        y2: this.y,
+        life: CONSTANTS.BULLET_TRAIL_FADE_DURATION,
+        maxLife: CONSTANTS.BULLET_TRAIL_FADE_DURATION,
+        color: this.trailColor,
+      });
     }
-    this.trail = this.trail.filter((segment) => segment.life > 0);
 
     if (
       this.x < 0 ||
@@ -159,18 +157,6 @@ export class Bullet {
     const renderX = this.prevX + (this.x - this.prevX) * clampedAlpha;
     const renderY = this.prevY + (this.y - this.prevY) * clampedAlpha;
     this.sprite.setPosition(renderX, renderY);
-
-    if (this.trailGraphics) {
-      this.trailGraphics.clear();
-      for (const segment of this.trail) {
-        const alphaScale = segment.life / CONSTANTS.BULLET_TRAIL_FADE_DURATION;
-        this.trailGraphics.lineStyle(2, this.trailColor, alphaScale);
-        this.trailGraphics.beginPath();
-        this.trailGraphics.moveTo(segment.x1, segment.y1);
-        this.trailGraphics.lineTo(segment.x2, segment.y2);
-        this.trailGraphics.strokePath();
-      }
-    }
   }
 
   onHit(target) {
@@ -197,11 +183,59 @@ export class Bullet {
       this.sprite.destroy();
       this.sprite = null;
     }
+  }
 
-    if (this.trailGraphics) {
-      this.trailGraphics.destroy();
-      this.trailGraphics = null;
+  serialize() {
+    return {
+      id: this.id,
+      x: this.x,
+      y: this.y,
+      vx: this.velocityX,
+      vy: this.velocityY,
+      damage: this.damage,
+      ownerId: this.owner?.id ?? null,
+      kind: this.kind,
+      isActive: this.isActive,
+    };
+  }
+
+  applySnapshot(state) {
+    this.x = state.x;
+    this.y = state.y;
+    this.velocityX = state.vx ?? this.velocityX;
+    this.velocityY = state.vy ?? this.velocityY;
+    this.damage = state.damage ?? this.damage;
+    this.kind = state.kind ?? this.kind;
+    this.isActive = state.isActive !== false;
+    this.pendingOwnerId = state.ownerId ?? null;
+    this.trailColor = this.kind === 'molotov' ? MOLOTOV_COLOR : BULLET_COLOR;
+
+    if (this.bodySprite?.setPosition) {
+      this.bodySprite.setPosition(this.x, this.y);
     }
+    if (this.bodySprite?.setVelocity) {
+      const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
+      this.bodySprite.setVelocity(
+        this.velocityX * velocityScale,
+        this.velocityY * velocityScale
+      );
+    }
+
+    this.prevX = this.x;
+    this.prevY = this.y;
+
+    if (!this.isActive) {
+      this.deactivate();
+    }
+  }
+
+  resolveSnapshotReferences(entityLookup) {
+    if (!entityLookup || this.pendingOwnerId == null) {
+      return;
+    }
+
+    this.owner = entityLookup.get(this.pendingOwnerId) ?? null;
+    this.pendingOwnerId = null;
   }
 }
 
