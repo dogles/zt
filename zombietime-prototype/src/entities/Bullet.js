@@ -23,8 +23,10 @@ export class Bullet {
     this.isActive = true;
     this.owner = options.owner ?? null;
     this.kind = options.kind ?? 'bullet';
+    this.isBullet = true;
     this.trail = [];
     this.trailGraphics = null;
+    this.usesPhysics = false;
 
     const textureKey = `bullet-${this.kind}`;
     const color = this.kind === 'molotov' ? MOLOTOV_COLOR : BULLET_COLOR;
@@ -37,6 +39,32 @@ export class Bullet {
       if (this.sprite.setIgnoreGravity) {
         this.sprite.setIgnoreGravity(true);
       }
+      if (this.sprite.setCircle) {
+        this.sprite.setCircle(BULLET_SIZE / 2);
+      }
+      if (this.sprite.setFrictionAir) {
+        this.sprite.setFrictionAir(0);
+      }
+      const categories = scene.mapManager?.collisionCategories;
+      if (categories) {
+        if (this.sprite.setCollisionCategory) {
+          this.sprite.setCollisionCategory(categories.bullet);
+        }
+        if (this.sprite.setCollidesWith) {
+          this.sprite.setCollidesWith([categories.building]);
+        }
+      }
+      if (this.sprite.body) {
+        this.sprite.body.label = 'bullet';
+      }
+      if (this.sprite.setData) {
+        this.sprite.setData('entity', this);
+        this.sprite.setData('entityType', 'bullet');
+      }
+      if (this.sprite.setVelocity) {
+        this.sprite.setVelocity(this.velocityX, this.velocityY);
+      }
+      this.usesPhysics = Boolean(this.sprite.body);
     } else {
       this.sprite = scene.add.sprite(x, y, textureKey);
     }
@@ -53,11 +81,23 @@ export class Bullet {
     this.prevX = this.x;
     this.prevY = this.y;
 
-    this.x += this.velocityX * deltaTime;
-    this.y += this.velocityY * deltaTime;
+    if (this.usesPhysics && this.sprite) {
+      if (this.sprite.setVelocity) {
+        const velocityScale = deltaTime;
+        this.sprite.setVelocity(
+          this.velocityX * velocityScale,
+          this.velocityY * velocityScale
+        );
+      }
+      this.x = this.sprite.x;
+      this.y = this.sprite.y;
+    } else {
+      this.x += this.velocityX * deltaTime;
+      this.y += this.velocityY * deltaTime;
 
-    if (this.sprite) {
-      this.sprite.setPosition(this.x, this.y);
+      if (this.sprite) {
+        this.sprite.setPosition(this.x, this.y);
+      }
     }
 
     this.trail.push({

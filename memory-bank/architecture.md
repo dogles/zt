@@ -33,12 +33,12 @@ zombietime-prototype/
 ```
 
 ## Recent Implementation Notes (Steps 6-14)
-- `src/entities/Entity.js`: Base entity builds placeholder textures and can create Matter-backed sprites when collisions are needed; syncs position/rotation in `update()` and provides `applyMovement()` for sliding collision resolution via MapManager.
-- `src/entities/Zombie.js`: Player zombie movement uses forward motion, mouse-driven rotation, and a run speed multiplier while the mouse is held; now uses a Matter sensor sprite for overlap checks. Bite sequence is implemented with timers and health restore on bite completion.
-- `src/entities/Human.js`: NPCs implement patrol movement, flee/combat AI by type, bite tracking, and weapon handling (melee/ranged). Humans stop moving while reloading or being bitten.
+- `src/entities/Entity.js`: Base entity builds placeholder textures and supports Matter circle bodies with collision filters; can sync positions from physics bodies for authoritative movement.
+- `src/entities/Zombie.js`: Player zombie movement uses forward motion, mouse-driven rotation, and a run speed multiplier while the mouse is held; movement now comes from Matter bodies, while sprite facing is driven by frame selection (no sprite rotation).
+- `src/entities/Human.js`: NPCs implement patrol movement, flee/combat AI by type, bite tracking, and weapon handling (melee/ranged). Humans now move via Matter bodies and stop while reloading or being bitten.
 - `src/entities/Corpse.js`: Corpse entity extends Entity with static Matter sensor bodies and tracks `createdAt`/`humanType` for reanimation ordering.
 - `src/managers/InputHandler.js`: Tracks mouse world position via the camera, button state, and keyboard state; exposes `getMouseAngle` and `isRunning`, with throttled input logging.
-- `src/entities/Bullet.js`: Bullet movement, trails, and building-only collision/bounds handling implemented for ranged fire.
+- `src/entities/Bullet.js`: Bullet movement, trails, and building-only collision handled via Matter bodies and collision events.
 - `src/managers/EntityManager.js`: Stores zombies, humans, corpses, and bullets; assigns the first zombie as `playerZombie`, updates entities each frame, and handles bite/bullet collision checks.
 - `src/scenes/GameScene.js`: Uses WORLD_WIDTH/WORLD_HEIGHT for bounds, creates a repeating floor tile for visual movement, initializes managers, spawns a player zombie plus sample humans, and includes a debug key to kill a human for corpse validation.
 - `src/scenes/GameScene.js`: Preloads zombie/cop spritesheets and the cop corpse sprite for frame-based rendering.
@@ -131,6 +131,10 @@ zombietime-prototype/
 - `die()` - Create corpse, trigger reanimation (Step 12)
 - `replay(action)` - Deterministic replay during rewind (Step 18)
 
+**Physics**:
+- Movement driven by Matter circle body; per-frame velocity scales px/sec into px/tick
+- Sprite rotation disabled; facing is chosen from spritesheet frames
+
 **Implementation Timeline**:
 - Step 8: Basic movement and rotation
 - Step 11: Bite mechanics
@@ -183,6 +187,10 @@ zombietime-prototype/
 - `isTargetVisible(target, obstacles)` - Line-of-sight check (Step 13)
 - `patrol()` - Follow waypoint route (Step 21)
 - `flee(threat)` - Move away from zombie (Step 9)
+
+**Physics**:
+- Movement driven by Matter circle body; per-frame velocity scales px/sec into px/tick
+- Sprite rotation disabled; facing is chosen from spritesheet frames
 
 **Interaction with Other Classes**:
 - EntityManager: Human registered when created, updates called each frame
@@ -257,8 +265,8 @@ zombietime-prototype/
 - `destroy()` - Remove from world (Step 14)
 
 **Physics**:
-- Uses MapManager building LOS blockers for world collision, entity checks handled by EntityManager
-- Destroyed when hitting first entity or building (not penetrating)
+- Uses Matter collision categories to collide with buildings; collision events deactivate bullets
+- Entity hits still resolved by EntityManager overlap checks
 - Trails are visual only (don't affect physics)
 
 **Weapon-Specific Behavior**:
@@ -270,7 +278,7 @@ zombietime-prototype/
 **Interaction with Other Classes**:
 - Human: Created and fired by human weapons
 - Zombie: Takes damage on collision
-- MapManager: Blocked by buildings (LOS blockers) via isBlocked()
+- MapManager: Provides building collision bodies and LOS checks
 - EntityManager: Tracks all bullets, removes on destruction
 
 ---
@@ -495,7 +503,8 @@ zombietime-prototype/
 - `walkableGrid` - Grid marking movement-blocked cells
 - `reachableGrid` - Flood-fill result from graveyard
 - `mapWidth, mapHeight` - World size
-- `buildings` - Static Matter.js bodies for collision
+- `buildingBodies` / `obstacleBodies` - Static Matter bodies for collision
+- `collisionCategories` - Matter collision filters for buildings, obstacles, actors, and bullets
 
 **Key Methods** (implemented):
 - `generateMap(seed, config)` - Procedurally place buildings, low obstacles, and graveyard
@@ -612,6 +621,10 @@ Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded 
 - `die()` - Create corpse, trigger reanimation (Step 12)
 - `replay(action)` - Deterministic replay during rewind (Step 18)
 
+**Physics**:
+- Movement driven by Matter circle body; per-frame velocity scales px/sec into px/tick
+- Sprite rotation disabled; facing is chosen from spritesheet frames
+
 **Implementation Timeline**:
 - Step 8: Basic movement and rotation
 - Step 11: Bite mechanics
@@ -637,6 +650,10 @@ Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded 
 - `die()` - Create corpse (Step 10)
  - `registerBite(zombie)` - Track active bites and reset timers (Step 11)
  - `resolveBite(zombie)` - Resolve bite completion and human death (Step 11)
+
+**Physics**:
+- Movement driven by Matter circle body; per-frame velocity scales px/sec into px/tick
+- Sprite rotation disabled; facing is chosen from spritesheet frames
 
 **AI Behaviors** (Step 13):
 - **Civilian**: Flee from zombies at 80 px/s within 150px radius
@@ -672,7 +689,7 @@ Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded 
 - `update(deltaTime)` - Move, check collisions, update trail (Step 14)
 - `onHit(target)` - Deal damage and deactivate (Step 14)
 
-**Physics**: Uses MapManager building LOS blockers for world collision, entity checks handled by EntityManager.
+**Physics**: Uses Matter collision categories for building hits; entity checks handled by EntityManager.
 
 #### Fire.js
 **Purpose**: Area effect from Molotov weapons
@@ -758,6 +775,8 @@ Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded 
 - `walkableGrid` - Grid marking movement-blocked cells
 - `reachableGrid` - Flood-fill result from graveyard
 - `fogOfWar` - Render texture for fog-of-war visibility mask
+- `buildingBodies` / `obstacleBodies` - Static Matter bodies for collision
+- `collisionCategories` - Matter collision filters for buildings, obstacles, actors, and bullets
 
 **Key Methods** (implemented):
 - `generateMap(seed, config)` - Place buildings, low obstacles, and graveyard

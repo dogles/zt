@@ -29,11 +29,28 @@ export class Entity {
       if (bodyOptions.isSensor) {
         this.sprite.setSensor(true);
       }
+      if (bodyOptions.shape === 'circle' && typeof bodyOptions.radius === 'number') {
+        if (this.sprite.setCircle) {
+          this.sprite.setCircle(bodyOptions.radius);
+        }
+      }
       if (this.sprite.setIgnoreGravity) {
         this.sprite.setIgnoreGravity(true);
       }
       if (this.sprite.setFixedRotation) {
         this.sprite.setFixedRotation();
+      }
+      if (typeof bodyOptions.frictionAir === 'number' && this.sprite.setFrictionAir) {
+        this.sprite.setFrictionAir(bodyOptions.frictionAir);
+      }
+      if (bodyOptions.label && this.sprite.body) {
+        this.sprite.body.label = bodyOptions.label;
+      }
+      if (bodyOptions.collisionCategory && this.sprite.setCollisionCategory) {
+        this.sprite.setCollisionCategory(bodyOptions.collisionCategory);
+      }
+      if (bodyOptions.collidesWith && this.sprite.setCollidesWith) {
+        this.sprite.setCollidesWith(bodyOptions.collidesWith);
       }
     } else {
       this.sprite = scene.add.sprite(x, y, textureKey);
@@ -59,8 +76,22 @@ export class Entity {
       return;
     }
 
+    const syncRotation = options.syncRotation !== false;
+
+    if (options.syncFromBody && this.sprite.body) {
+      this.x = this.sprite.x;
+      this.y = this.sprite.y;
+      if (options.syncRotationFromBody) {
+        this.rotation = this.sprite.rotation;
+      }
+      if (syncRotation) {
+        this.sprite.setRotation(this.rotation);
+      }
+      return;
+    }
+
     this.sprite.setPosition(this.x, this.y);
-    if (options.syncRotation !== false) {
+    if (syncRotation) {
       this.sprite.setRotation(this.rotation);
     }
   }

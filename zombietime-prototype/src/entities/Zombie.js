@@ -15,7 +15,20 @@ export class Zombie extends Entity {
       height: spriteSize,
       color: 0x39d353,
       useMatter: true,
-      bodyOptions: { isSensor: true },
+      bodyOptions: {
+        shape: 'circle',
+        radius: CONSTANTS.ZOMBIE_COLLISION_RADIUS,
+        frictionAir: 0.1,
+        label: 'zombie',
+        collisionCategory: scene?.mapManager?.collisionCategories?.actor,
+        collidesWith: scene?.mapManager?.collisionCategories
+          ? [
+              scene.mapManager.collisionCategories.building,
+              scene.mapManager.collisionCategories.obstacle,
+              scene.mapManager.collisionCategories.actor,
+            ]
+          : undefined,
+      },
     });
 
     if (this.sprite) {
@@ -34,6 +47,7 @@ export class Zombie extends Entity {
     this.biteTarget = null;
     this.lastFacingAngle = null;
     this.collisionRadius = CONSTANTS.ZOMBIE_COLLISION_RADIUS ?? spriteSize / 2;
+    this.usesPhysics = Boolean(this.sprite?.body);
   }
 
   update(deltaTime, inputs) {
@@ -42,11 +56,19 @@ export class Zombie extends Entity {
     }
 
     const isInvincible = Boolean(this.scene?.debugInvincibleZombies);
+    const usesPhysics = this.usesPhysics && this.sprite?.body;
+
+    if (usesPhysics) {
+      super.update({ syncFromBody: true, syncRotation: false });
+    }
 
     if (this.isBiting) {
       this.biteTimer = Math.max(0, this.biteTimer - deltaTime);
       this.velocityX = 0;
       this.velocityY = 0;
+      if (usesPhysics && this.sprite?.setVelocity) {
+        this.sprite.setVelocity(0, 0);
+      }
 
       if (this.biteTarget && this.biteTarget.isAlive) {
         this.biteTarget.applyBiteDamage(CONSTANTS.BITE_DAMAGE_PER_SECOND * deltaTime);
@@ -69,7 +91,7 @@ export class Zombie extends Entity {
         return;
       }
 
-      super.update({ syncRotation: false });
+      super.update({ syncFromBody: usesPhysics, syncRotation: false });
       this.updateSpriteFacing();
       return;
     }
@@ -104,9 +126,14 @@ export class Zombie extends Entity {
     this.velocityX = Math.cos(this.rotation) * speed;
     this.velocityY = Math.sin(this.rotation) * speed;
 
-    const deltaX = this.velocityX * deltaTime;
-    const deltaY = this.velocityY * deltaTime;
-    this.applyMovement(deltaX, deltaY, deltaTime, this.collisionRadius);
+    if (usesPhysics && this.sprite?.setVelocity) {
+      const velocityScale = deltaTime;
+      this.sprite.setVelocity(this.velocityX * velocityScale, this.velocityY * velocityScale);
+    } else {
+      const deltaX = this.velocityX * deltaTime;
+      const deltaY = this.velocityY * deltaTime;
+      this.applyMovement(deltaX, deltaY, deltaTime, this.collisionRadius);
+    }
 
     if (!this.isBiting || !CONSTANTS.ZOMBIE_HEALTH_DECAY_DISABLED_DURING_BITE) {
       if (!isInvincible) {
@@ -123,7 +150,7 @@ export class Zombie extends Entity {
       }
     }
 
-    super.update({ syncRotation: false });
+    super.update({ syncFromBody: usesPhysics, syncRotation: false });
     this.updateSpriteFacing();
   }
 

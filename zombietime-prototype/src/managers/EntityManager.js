@@ -84,7 +84,10 @@ export class EntityManager {
         const dx = human.x - zombie.x;
         const dy = human.y - zombie.y;
         const distanceSq = dx * dx + dy * dy;
-        if (distanceSq <= CONSTANTS.BITE_RANGE * CONSTANTS.BITE_RANGE) {
+        const zombieRadius = zombie.collisionRadius ?? 0;
+        const humanRadius = human.collisionRadius ?? 0;
+        const biteRange = zombieRadius + humanRadius + CONSTANTS.BITE_RANGE;
+        if (distanceSq <= biteRange * biteRange) {
           zombie.bite(human);
           break;
         }

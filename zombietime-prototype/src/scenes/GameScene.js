@@ -95,6 +95,10 @@ export default class GameScene extends Phaser.Scene {
       this.mapManager.setFogHidden(this.debugHideFog);
     }
 
+    if (this.matter?.world) {
+      this.matter.world.on('collisionstart', this.handleMatterCollision, this);
+    }
+
     // Step 7/8: Create initial player zombie at graveyard spawn
     const spawn = mapData?.graveyard?.spawn ?? {
       x: CONSTANTS.WORLD_WIDTH / 2,
@@ -225,5 +229,35 @@ export default class GameScene extends Phaser.Scene {
       }
       console.log('Debug: fog of war', this.debugHideFog ? 'HIDDEN' : 'VISIBLE');
     });
+  }
+
+  handleMatterCollision(event) {
+    if (!event?.pairs) {
+      return;
+    }
+
+    for (const pair of event.pairs) {
+      const bodyA = pair.bodyA;
+      const bodyB = pair.bodyB;
+      const gameObjectA = bodyA?.gameObject;
+      const gameObjectB = bodyB?.gameObject;
+
+      if (!gameObjectA || !gameObjectB) {
+        continue;
+      }
+
+      const entityA = gameObjectA.getData ? gameObjectA.getData('entity') : null;
+      const entityB = gameObjectB.getData ? gameObjectB.getData('entity') : null;
+      const isBulletA = entityA && entityA.isBullet;
+      const isBulletB = entityB && entityB.isBullet;
+      const isBuildingA = gameObjectA.getData && gameObjectA.getData('isBuilding');
+      const isBuildingB = gameObjectB.getData && gameObjectB.getData('isBuilding');
+
+      if (isBulletA && isBuildingB) {
+        entityA.deactivate();
+      } else if (isBulletB && isBuildingA) {
+        entityB.deactivate();
+      }
+    }
   }
 }

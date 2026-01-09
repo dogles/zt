@@ -359,6 +359,7 @@ export class MapManager {
     this.buildings = [];
     this.lowObstacles = [];
     this.movementBlockers = [];
+    this.buildingBodies = [];
     this.obstacleBodies = [];
     this.fogOfWar = null;
     this.fogBrush = null;
@@ -366,6 +367,21 @@ export class MapManager {
     this.fogHidden = false;
     this.mapData = null;
     this.rng = null;
+    this.collisionCategories = this.createCollisionCategories();
+  }
+
+  createCollisionCategories() {
+    if (!this.scene?.matter?.world) {
+      return null;
+    }
+
+    const world = this.scene.matter.world;
+    return {
+      building: world.nextCategory(),
+      obstacle: world.nextCategory(),
+      actor: world.nextCategory(),
+      bullet: world.nextCategory(),
+    };
   }
 
   generateMap(seed = DEFAULT_SEED, overrides = {}) {
@@ -811,25 +827,39 @@ export class MapManager {
     );
 
     this.clearObstacleBodies();
-    this.createObstacleBodies(mapData.buildings, DEFAULT_COLORS.building);
-    this.createObstacleBodies(mapData.lowObstacles, DEFAULT_COLORS.obstacle);
+    this.createObstacleBodies(mapData.buildings, DEFAULT_COLORS.building, {
+      isBuilding: true,
+      category: this.collisionCategories?.building,
+      collidesWith: this.collisionCategories
+        ? [this.collisionCategories.actor, this.collisionCategories.bullet]
+        : undefined,
+    });
+    this.createObstacleBodies(mapData.lowObstacles, DEFAULT_COLORS.obstacle, {
+      isBuilding: false,
+      category: this.collisionCategories?.obstacle,
+      collidesWith: this.collisionCategories ? [this.collisionCategories.actor] : undefined,
+    });
 
     this.initializeFog();
   }
 
   clearObstacleBodies() {
-    for (const body of this.obstacleBodies) {
+    const allBodies = [...this.buildingBodies, ...this.obstacleBodies];
+    for (const body of allBodies) {
       if (body && body.destroy) {
         body.destroy();
       }
     }
+    this.buildingBodies = [];
     this.obstacleBodies = [];
   }
 
-  createObstacleBodies(rects, color) {
+  createObstacleBodies(rects, color, options = {}) {
     if (!this.scene || !this.scene.add || !this.scene.matter) {
       return;
     }
+
+    const { isBuilding = false, category, collidesWith } = options;
 
     for (const rect of rects) {
       const shape = this.scene.add.rectangle(
@@ -842,7 +872,21 @@ export class MapManager {
       shape.setDepth(1);
       shape.setStrokeStyle(1, 0x222222, 1);
       this.scene.matter.add.gameObject(shape, { isStatic: true });
-      this.obstacleBodies.push(shape);
+      shape.setData('isBuilding', isBuilding);
+      if (shape.body) {
+        shape.body.label = isBuilding ? 'building' : 'obstacle';
+      }
+      if (category && shape.setCollisionCategory) {
+        shape.setCollisionCategory(category);
+      }
+      if (collidesWith && shape.setCollidesWith) {
+        shape.setCollidesWith(collidesWith);
+      }
+      if (isBuilding) {
+        this.buildingBodies.push(shape);
+      } else {
+        this.obstacleBodies.push(shape);
+      }
     }
   }
 

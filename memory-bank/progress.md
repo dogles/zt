@@ -432,3 +432,24 @@ powershell -ExecutionPolicy Bypass -File zombietime-prototype/scripts/build-zomb
 - Fog-of-war clears around zombies with softened edges.
 - Character movement slides along obstacles without erratic jumps after fix.
 
+---
+
+## Phase 5 (Continued): Physics Collision Migration
+
+### Matter.js Collision Migration
+**Status**: Completed
+**Date**: January 9, 2026
+
+#### What Was Done
+- Migrated zombie/human movement collision to Matter.js bodies using 32px radius circles.
+- Buildings/obstacles now use Matter collision categories (buildings collide with actors + bullets; low obstacles collide with actors only).
+- Bullets now use Matter for world collision and are destroyed on building hits via collision events.
+- Updated entity syncing to read positions from Matter bodies and keep sprite rotation decoupled from facing frames.
+- Added per-tick velocity scaling for Matter bodies to preserve px/sec movement rates.
+- Bite range now accounts for collision radii.
+
+#### Validation Results
+- Zombie/human movement speed matches original px/sec tuning.
+- Sprites no longer rotate; facing remains sprite-sheet-driven.
+- Bullet hits buildings reliably; low obstacles do not block bullets.
+

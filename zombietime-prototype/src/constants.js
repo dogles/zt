@@ -12,8 +12,8 @@ export const CONSTANTS = {
   PHYSICS_ENGINE: 'matter', // Using Matter.js for advanced collision and raycasting
 
   // Zombie mechanics
-  ZOMBIE_SPEED: 128, // pixels/second
-  ZOMBIE_RUN_SPEED_MULTIPLIER: 1.5,
+  ZOMBIE_SPEED: 256, // pixels/second
+  ZOMBIE_RUN_SPEED_MULTIPLIER: 2.0,
   ZOMBIE_ROTATION_SPEED: 360, // degrees/second
   ZOMBIE_RUNNING_ROTATION_REDUCTION: 0.2, // rotation speed multiplier when running
   ZOMBIE_HEALTH_MAX: 100,
@@ -25,7 +25,7 @@ export const CONSTANTS = {
   // Bite mechanics
   BITE_DURATION: 0.5, // seconds
   BITE_DAMAGE_PER_SECOND: 20, // health reduction per second while biting
-  BITE_RANGE: 20, // pixels
+  BITE_RANGE: 0, // pixels
 
   // Rewind mechanics
   REWIND_SPEED_MULTIPLIER: 4,
@@ -42,14 +42,14 @@ export const CONSTANTS = {
 
   // Human mechanics
   HUMAN_ROTATION_SPEED: 180, // degrees/second
-  HUMAN_PATROL_SPEED: 50, // pixels/second
-  HUMAN_FLEE_SPEED: 80, // pixels/second (must be faster than ZOMBIE_SPEED)
+  HUMAN_PATROL_SPEED: 200, // pixels/second
+  HUMAN_FLEE_SPEED: 300, // pixels/second (must be faster than ZOMBIE_SPEED)
   HUMAN_SPRITE_SIZE: 64, // pixels
   HUMAN_COLLISION_RADIUS: 32, // pixels
 
   // Bullets and weapons
-  BULLET_SPEED: 500, // pixels/second
-  BULLET_TRAIL_FADE_DURATION: 0.5, // seconds
+  BULLET_SPEED: 3000, // pixels/second
+  BULLET_TRAIL_FADE_DURATION: 0.3, // seconds
   BULLET_DAMAGE: 100,
 
   // Weapon cooldowns and reload
@@ -58,10 +58,10 @@ export const CONSTANTS = {
   MELEE_DAMAGE_ARC: 90, // degrees
   MELEE_DAMAGE: 100,
 
-  POLICE_PISTOL_COOLDOWN: 0.2, // seconds
+  POLICE_PISTOL_COOLDOWN: 0.5, // seconds
   POLICE_PISTOL_ROUNDS: 6,
   POLICE_PISTOL_RELOAD_TIME: 1.0, // seconds
-  POLICE_PISTOL_SPREAD: 0.1, // radians of spread per bullet
+  POLICE_PISTOL_SPREAD: 0.2, // radians of spread per bullet
 
   SWAT_SHOTGUN_COOLDOWN: 0.3, // seconds
   SWAT_SHOTGUN_ROUNDS: 2,
@@ -75,11 +75,11 @@ export const CONSTANTS = {
   SPEC_OPS_RIFLE_SPREAD: 0.05, // radians of spread per bullet
 
   // AI Detection Radii
-  CIVILIAN_FLEE_DETECTION_RADIUS: 150, // pixels
+  CIVILIAN_FLEE_DETECTION_RADIUS: 300, // pixels
   MILITIA_DETECT_RADIUS: 200, // pixels
-  POLICE_DETECT_RADIUS: 250, // pixels
-  SWAT_DETECT_RADIUS: 250, // pixels
-  SPEC_OPS_DETECT_RADIUS: 300, // pixels
+  POLICE_DETECT_RADIUS: 200, // pixels
+  SWAT_DETECT_RADIUS: 200, // pixels
+  SPEC_OPS_DETECT_RADIUS: 200, // pixels
   BOMBER_DETECT_RADIUS: 200, // pixels
 
   // Molotov mechanics
@@ -105,11 +105,11 @@ export const CONSTANTS = {
   MAP_REACHABLE_AREA_MIN_RATIO: 0.55,
   MAP_MAX_PLACEMENT_ATTEMPTS: 1000,
   MAP_MAX_PLACEMENT_RESTARTS: 100,
-  MAP_HUMAN_MIN_SPACING: 40,
+  MAP_HUMAN_MIN_SPACING: 96,
   MAP_CLUSTER_SCATTER_RADIUS: 80,
   MAP_PATROL_WAYPOINT_MIN: 3,
   MAP_PATROL_WAYPOINT_MAX: 6,
-  MAP_PATROL_MIN_ROUTE_SPACING: 90,
+  MAP_PATROL_MIN_ROUTE_SPACING: 128,
   MAP_PATROL_MAX_ATTEMPTS: 12,
   MAP_HUMAN_WEIGHTS: {
     civilian: 0.5,
@@ -162,7 +162,7 @@ export const CONSTANTS = {
   ],
 
   // Procedural spawning
-  HUMAN_SPAWN_COUNT: 10,
+  HUMAN_SPAWN_COUNT: 150,
   CORPSE_DESPAWN_TIME: 30, // seconds before despawning if not reanimated
 
   // Game state
