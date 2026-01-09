@@ -15,6 +15,7 @@ All game constants (speeds, durations, radii, etc.) should be adjustable and def
 
 **Priority Update**:
 We will implement procedural map generation (Steps 19-21) before the time rewinding system (Steps 15-18). See `procgen-technical-plan.md` for the detailed map generation approach.
+Time rewinding and fixed-step simulation details live in `rewind-technical-plan.md` and `fixedstep-technical-plan.md`.
 
 ## Phase 1: Project Setup and Basic Structure
 
@@ -131,9 +132,10 @@ Add algorithms to place humans using weighted type distribution, clustering rule
 **Validation Test**: Generate map and verify humans spawn on reachable cells outside buildings, match configured distributions, and patrol routes avoid blockers and other patrol groups.
 
 ## Phase 6: Time Rewinding System
+Refer to `fixedstep-technical-plan.md` and `rewind-technical-plan.md` for detailed implementation guidance throughout this phase.
 
 ### Step 19: Create Simulation Manager
-Implement state snapshot recording every 0.1s. Store entity positions, health, and actions.
+Implement state snapshot recording every 0.1s. Store entity positions, health, and actions. Follow `fixedstep-technical-plan.md` for the fixed-step loop and sim/render separation, and `rewind-technical-plan.md` for snapshot and replay details.
 
 **Validation Test**: Run simulation and check that snapshots are created at regular intervals. Log snapshot data to verify completeness.
 
