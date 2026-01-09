@@ -8,14 +8,22 @@ import Entity from './Entity.js';
 
 export class Zombie extends Entity {
   constructor(scene, x, y) {
+    const spriteSize = CONSTANTS.ZOMBIE_SPRITE_SIZE;
     super(scene, x, y, {
-      textureKey: 'zombie-placeholder',
-      width: 20,
-      height: 20,
+      textureKey: 'zombie-idle',
+      width: spriteSize,
+      height: spriteSize,
       color: 0x39d353,
       useMatter: true,
       bodyOptions: { isSensor: true },
     });
+
+    if (this.sprite) {
+      this.sprite.setDisplaySize(spriteSize, spriteSize);
+      if (this.sprite.setFrame) {
+        this.sprite.setFrame(0);
+      }
+    }
 
     this.velocityX = 0;
     this.velocityY = 0;
@@ -24,6 +32,7 @@ export class Zombie extends Entity {
     this.isBiting = false;
     this.biteTimer = 0;
     this.biteTarget = null;
+    this.lastFacingAngle = null;
   }
 
   update(deltaTime, inputs) {
@@ -53,7 +62,8 @@ export class Zombie extends Entity {
         return;
       }
 
-      super.update();
+      super.update({ syncRotation: false });
+      this.updateSpriteFacing();
       return;
     }
 
@@ -99,7 +109,8 @@ export class Zombie extends Entity {
       return;
     }
 
-    super.update();
+    super.update({ syncRotation: false });
+    this.updateSpriteFacing();
   }
 
   bite(human) {
@@ -179,6 +190,59 @@ export class Zombie extends Entity {
     }
 
     console.log('Zombie died');
+  }
+
+  updateSpriteFacing() {
+    if (!this.sprite) {
+      return;
+    }
+
+    const speedSq = this.velocityX * this.velocityX + this.velocityY * this.velocityY;
+    let directionX = this.velocityX;
+    let directionY = this.velocityY;
+
+    if (speedSq < 0.0001) {
+      directionX = Math.cos(this.rotation);
+      directionY = Math.sin(this.rotation);
+    }
+
+    const angleRadians = Math.atan2(directionX, directionY);
+    const angleDegrees = (angleRadians * 180) / Math.PI;
+    const absAngle = Math.abs(angleDegrees);
+    let snappedAngle = 0;
+
+    if (absAngle < 22.5) {
+      snappedAngle = 0;
+    } else if (absAngle < 67.5) {
+      snappedAngle = 45;
+    } else if (absAngle < 112.5) {
+      snappedAngle = 90;
+    } else if (absAngle < 157.5) {
+      snappedAngle = 135;
+    } else {
+      snappedAngle = 180;
+    }
+
+    const frameMap = {
+      0: 0,
+      45: 1,
+      90: 2,
+      135: 3,
+      180: 4,
+    };
+    const frameIndex = frameMap[snappedAngle] ?? 0;
+    if (this.lastFacingAngle !== snappedAngle) {
+      if (this.sprite.setFrame && this.sprite.frame?.name !== frameIndex) {
+        this.sprite.setFrame(frameIndex);
+      }
+
+      const shouldFlip = angleDegrees < 0;
+      if (this.sprite.flipX !== shouldFlip) {
+        this.sprite.setFlipX(shouldFlip);
+      }
+
+      this.lastFacingAngle = snappedAngle;
+    }
   }
 
   replay(action) {

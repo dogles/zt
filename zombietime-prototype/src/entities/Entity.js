@@ -54,13 +54,15 @@ export class Entity {
     graphics.destroy();
   }
 
-  update() {
+  update(options = {}) {
     if (!this.sprite) {
       return;
     }
 
     this.sprite.setPosition(this.x, this.y);
-    this.sprite.setRotation(this.rotation);
+    if (options.syncRotation !== false) {
+      this.sprite.setRotation(this.rotation);
+    }
   }
 
   destroy() {

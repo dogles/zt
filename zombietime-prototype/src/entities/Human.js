@@ -16,6 +16,7 @@ const HUMAN_COLORS = {
   militia: 0x8b5a2b,
   bomber: 0xd9534f,
 };
+const COP_IDLE_ANGLES = [0, 45, 90, 135, 180];
 
 class RangedWeapon {
   constructor({ cooldown, reloadTime, rounds, spread, pellets = 1, damage }) {
@@ -99,14 +100,23 @@ export class Human extends Entity {
     } = resolvedOptions;
     const color = HUMAN_COLORS[type] ?? HUMAN_COLORS.civilian;
 
+    const spriteSize = CONSTANTS.HUMAN_SPRITE_SIZE;
+
     super(scene, x, y, {
-      textureKey: `human-${type}`,
-      width: 18,
-      height: 18,
+      textureKey: 'cop-idle',
+      width: spriteSize,
+      height: spriteSize,
       color,
       useMatter: true,
       bodyOptions: { isSensor: true },
     });
+
+    if (this.sprite) {
+      this.sprite.setDisplaySize(spriteSize, spriteSize);
+      if (this.sprite.setFrame) {
+        this.sprite.setFrame(0);
+      }
+    }
 
     this.type = type; // 'civilian', 'police', 'swat', 'spec-ops', 'militia', 'bomber'
     this.velocityX = 0;
@@ -119,6 +129,7 @@ export class Human extends Entity {
     this.patrolRoute = Array.isArray(patrolRoute) ? patrolRoute : null;
     this.currentWaypointIndex = 0;
     this.waypointThreshold = 8;
+    this.lastFacingAngle = null;
 
     this.weapon = this.createWeapon(type);
   }
@@ -138,14 +149,16 @@ export class Human extends Entity {
       );
       this.velocityX = 0;
       this.velocityY = 0;
-      super.update();
+      super.update({ syncRotation: false });
+      this.updateSpriteFacing();
       return;
     }
 
     if (this.weapon && this.weapon.isReloading && this.weapon.isReloading()) {
       this.velocityX = 0;
       this.velocityY = 0;
-      super.update();
+      super.update({ syncRotation: false });
+      this.updateSpriteFacing();
       return;
     }
 
@@ -182,7 +195,55 @@ export class Human extends Entity {
       this.patrol(deltaTime);
     }
 
-    super.update();
+    super.update({ syncRotation: false });
+    this.updateSpriteFacing();
+  }
+
+  updateSpriteFacing() {
+    if (!this.sprite) {
+      return;
+    }
+
+    const speedSq = this.velocityX * this.velocityX + this.velocityY * this.velocityY;
+    let directionX = this.velocityX;
+    let directionY = this.velocityY;
+
+    if (speedSq < 0.0001) {
+      directionX = Math.cos(this.rotation);
+      directionY = Math.sin(this.rotation);
+    }
+
+    const angleRadians = Math.atan2(directionX, directionY);
+    const angleDegrees = (angleRadians * 180) / Math.PI;
+    const absAngle = Math.abs(angleDegrees);
+    const availableAngles = this.sprite.texture?.frameTotal
+      ? COP_IDLE_ANGLES.slice(0, this.sprite.texture.frameTotal)
+      : COP_IDLE_ANGLES;
+    let snappedAngle = availableAngles[0];
+    let closestDiff = Infinity;
+
+    for (const angle of availableAngles) {
+      const diff = Math.abs(absAngle - angle);
+      if (diff < closestDiff) {
+        closestDiff = diff;
+        snappedAngle = angle;
+      }
+    }
+
+    if (this.lastFacingAngle !== snappedAngle) {
+      const frameIndex = availableAngles.indexOf(snappedAngle);
+      const currentFrame = Number(this.sprite.frame?.name);
+      if (this.sprite.setFrame && currentFrame !== frameIndex) {
+        this.sprite.setFrame(frameIndex);
+      }
+
+      const shouldFlip = angleDegrees < 0;
+      if (this.sprite.flipX !== shouldFlip) {
+        this.sprite.setFlipX(shouldFlip);
+      }
+
+      this.lastFacingAngle = snappedAngle;
+    }
   }
 
   attack(target) {

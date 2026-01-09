@@ -27,7 +27,9 @@ zombietime-prototype/
     |   |-- InputHandler.js   # Mouse/keyboard input
     |   |-- SimulationManager.js  # Time rewind & snapshots
     |   `-- MapManager.js     # Procedural generation & fog
-    `-- assets/               # Placeholder graphics (empty)
+    `-- assets/               # Game assets (sprites, audio)
+|-- assets/                   # Raw art used by scripts (zombie, cop)
+|-- scripts/                  # Asset preprocessing scripts (spritesheets)
 ```
 
 ## Recent Implementation Notes (Steps 6-14)
@@ -39,7 +41,9 @@ zombietime-prototype/
 - `src/entities/Bullet.js`: Bullet movement, trails, and obstacle/bounds handling implemented for ranged fire.
 - `src/managers/EntityManager.js`: Stores zombies, humans, corpses, and bullets; assigns the first zombie as `playerZombie`, updates entities each frame, and handles bite/bullet collision checks.
 - `src/scenes/GameScene.js`: Uses WORLD_WIDTH/WORLD_HEIGHT for bounds, creates a repeating floor tile for visual movement, initializes managers, spawns a player zombie plus sample humans, and includes a debug key to kill a human for corpse validation.
+- `src/scenes/GameScene.js`: Preloads zombie/cop spritesheets and the cop corpse sprite for frame-based rendering.
 - `src/constants.js`: Adds bite and combat tuning (bite range, bullet/melee damage) alongside world sizing and run speed tuning.
+- `src/constants.js`: Defines `ZOMBIE_SPRITE_SIZE` and `HUMAN_SPRITE_SIZE` for consistent in-world sprite sizing.
 
 ## Core Classes
 
@@ -79,10 +83,11 @@ zombietime-prototype/
 - Coordinate all manager initialization (Steps 6-20)
 - Handle game loop (input -> update -> collision -> render)
 - Provide debug keybinds for development
+- Load spritesheets for zombies and cops plus the cop corpse image
 
 **Key Methods**:
 - `constructor()` - Initialize manager references
-- `preload()` - Load assets (placeholder system for now)
+- `preload()` - Load spritesheets for zombie/cop and corpse image
 - `create()` - Initialize world, background, camera, managers, and seed test entities for validation
 - `update(time, deltaTime)` - Main game loop (will call manager.update() in future steps)
 - `setupDebugKeybinds()` - Development helper functions (D=debug, L=log, K=kill nearest human)
@@ -107,6 +112,7 @@ zombietime-prototype/
 - Update movement logic (forward + rotation toward mouse)
 - Handle bite sequence animation
 - Manage health decay and death
+- Select spritesheet frames based on movement direction and flip horizontally when needed
 - Record actions for deterministic replay
 
 **Key Properties**:
@@ -147,6 +153,7 @@ zombietime-prototype/
 - Implement AI behaviors specific to human type
 - Manage weapon firing and reloading
 - Handle patrol route following (basic loop implemented)
+- Render cop spritesheet frames based on movement direction and flip horizontally when needed
 - Die and create corpse when health reaches zero
  - Stop movement while reloading or being bitten
 
@@ -196,6 +203,7 @@ zombietime-prototype/
 - Handle reanimation into a player-controlled zombie
 - Persist across time rewinds
 - Be destroyed by fire effects
+- Render the cop corpse sprite (scaled to match human size)
 
 **Key Properties**:
 - `x, y` - Position where death occurred
@@ -569,6 +577,17 @@ const speed = CONSTANTS.ZOMBIE_SPEED;  // 100
 **When Modified**: Update values when balancing gameplay, never hardcode values elsewhere
 
 **How to Extend**: Add new constant sections as new mechanics are implemented
+
+---
+
+## Asset Pipeline (Sprites)
+
+Sprites are authored at high resolution in `assets/` and processed into runtime-ready files:
+- `scripts/resize-zombie-sprites.ps1` crops and scales source sprites, optionally skipping crop for single files.
+- `scripts/build-zombie-spritesheet.ps1` assembles `*-idle-spritesheet.png` files by sorted angle.
+- `scripts/build-all-spritesheets.ps1` rebuilds both zombie and cop sheets in one pass.
+
+Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded by `src/scenes/GameScene.js`.
 
 ---
 

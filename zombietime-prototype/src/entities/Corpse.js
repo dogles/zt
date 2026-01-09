@@ -3,6 +3,7 @@
  * Represents a dead human that can be reanimated into a zombie.
  */
 
+import { CONSTANTS } from '../constants.js';
 import Entity from './Entity.js';
 
 const CORPSE_COLORS = {
@@ -16,15 +17,20 @@ const CORPSE_COLORS = {
 
 export class Corpse extends Entity {
   constructor(scene, x, y, humanType = 'civilian') {
+    const spriteSize = CONSTANTS.HUMAN_SPRITE_SIZE;
     const color = CORPSE_COLORS[humanType] ?? CORPSE_COLORS.civilian;
     super(scene, x, y, {
-      textureKey: `corpse-${humanType}`,
-      width: 18,
-      height: 18,
+      textureKey: 'cop-corpse',
+      width: spriteSize,
+      height: spriteSize,
       color,
       useMatter: true,
       bodyOptions: { isStatic: true, isSensor: true },
     });
+
+    if (this.sprite) {
+      this.sprite.setDisplaySize(spriteSize, spriteSize);
+    }
 
     this.humanType = humanType;
     this.createdAt = scene?.time?.now ?? Date.now();

@@ -346,6 +346,37 @@ Fully implemented [src/scenes/GameScene.js](src/scenes/GameScene.js) with comple
 - Verified bullets travel, leave trails, and deactivate on impact or world bounds.
 
 ---
+## Art Pipeline Updates (Spritesheets and Scaling)
+
+**Status**: Completed
+**Date**: January 9, 2026
+
+#### What Was Done
+- Added zombie and cop sprite assets in `assets/zombie` and `assets/cop` with directional idle frames.
+- Implemented a sprite preprocessing pipeline in `scripts/`:
+  - `resize-zombie-sprites.ps1` now parameterized for any asset folder, with optional no-crop mode and single-file targeting.
+  - `build-zombie-spritesheet.ps1` now builds spritesheets for any prefix and auto-sorts by angle.
+  - `build-all-spritesheets.ps1` rebuilds both zombie and cop sheets from source art.
+- Zombies and humans now use spritesheets with frame-based facing and horizontal flipping.
+- Added `cop-corpse.png` processing and switched corpse rendering to the scaled cop corpse sprite.
+- Standardized in-world size for zombies and humans via `ZOMBIE_SPRITE_SIZE` and `HUMAN_SPRITE_SIZE` (64x64), while source spritesheets use 256px frames.
+
+#### Validation Results
+- Verified spritesheets build successfully for zombie and cop assets.
+- Verified zombies and humans swap facing frames and flip correctly in motion.
+- Verified corpse uses the scaled cop corpse sprite.
+
+#### How to Refresh Sprites
+```
+powershell -ExecutionPolicy Bypass -File zombietime-prototype/scripts/build-all-spritesheets.ps1
+```
+For a single asset folder:
+```
+powershell -ExecutionPolicy Bypass -File zombietime-prototype/scripts/resize-zombie-sprites.ps1 -AssetName cop -SpritesheetName cop-idle-spritesheet.png
+powershell -ExecutionPolicy Bypass -File zombietime-prototype/scripts/build-zombie-spritesheet.ps1 -AssetName cop -Prefix cop -OutputName cop-idle-spritesheet.png
+```
+
+---
 ## Summary of Phase 1 Completion
 
 **All 5 steps of Phase 1 are now complete**:

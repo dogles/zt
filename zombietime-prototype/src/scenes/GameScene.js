@@ -4,6 +4,9 @@ import InputHandler from '../managers/InputHandler.js';
 import EntityManager from '../managers/EntityManager.js';
 import Zombie from '../entities/Zombie.js';
 import Human from '../entities/Human.js';
+import zombieIdleSheetUrl from '../../assets/zombie/zombie-idle-spritesheet.png';
+import copIdleSheetUrl from '../../assets/cop/cop-idle-spritesheet.png';
+import copCorpseUrl from '../../assets/cop/cop-corpse.scaled.png';
 
 /**
  * GameScene - Main Phaser scene for ZOMBIETIME
@@ -24,13 +27,19 @@ export default class GameScene extends Phaser.Scene {
 
   /**
    * Step 5: Preload phase - load assets
-   * Currently using placeholder graphics (colored shapes)
-   * TODO: Replace with actual sprite assets when graphics are ready
+   * Loads sprite assets for entities
    */
   preload() {
     console.log('GameScene: Preload phase started');
-    // Asset loading will go here in future steps
-    // For now, using Phaser primitive graphics
+    this.load.spritesheet('zombie-idle', zombieIdleSheetUrl, {
+      frameWidth: 256,
+      frameHeight: 256,
+    });
+    this.load.spritesheet('cop-idle', copIdleSheetUrl, {
+      frameWidth: 256,
+      frameHeight: 256,
+    });
+    this.load.image('cop-corpse', copCorpseUrl);
   }
 
   /**

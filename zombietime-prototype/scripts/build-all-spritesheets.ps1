@@ -1,0 +1,20 @@
+$ErrorActionPreference = 'Stop'
+
+$scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$resizeScript = Join-Path $scriptRoot 'resize-zombie-sprites.ps1'
+$sheetScript = Join-Path $scriptRoot 'build-zombie-spritesheet.ps1'
+
+if (-not (Test-Path $resizeScript)) {
+  throw "Missing resize script: $resizeScript"
+}
+if (-not (Test-Path $sheetScript)) {
+  throw "Missing spritesheet script: $sheetScript"
+}
+
+& $resizeScript -AssetName 'zombie' -SpritesheetName 'zombie-idle-spritesheet.png'
+& $sheetScript -AssetName 'zombie' -Prefix 'zombie' -OutputName 'zombie-idle-spritesheet.png'
+
+& $resizeScript -AssetName 'cop' -SpritesheetName 'cop-idle-spritesheet.png'
+& $sheetScript -AssetName 'cop' -Prefix 'cop' -OutputName 'cop-idle-spritesheet.png'
+
+Write-Host 'Updated zombie and cop spritesheets.'
