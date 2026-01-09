@@ -40,6 +40,8 @@ export class Zombie extends Entity {
       return;
     }
 
+    const isInvincible = Boolean(this.scene?.debugInvincibleZombies);
+
     if (this.isBiting) {
       this.biteTimer = Math.max(0, this.biteTimer - deltaTime);
       this.velocityX = 0;
@@ -53,12 +55,16 @@ export class Zombie extends Entity {
         this.finishBite();
       }
 
-      if (!CONSTANTS.ZOMBIE_HEALTH_DECAY_DISABLED_DURING_BITE) {
+      if (!CONSTANTS.ZOMBIE_HEALTH_DECAY_DISABLED_DURING_BITE && !isInvincible) {
         this.health = Math.max(0, this.health - CONSTANTS.ZOMBIE_HEALTH_DECAY * deltaTime);
       }
 
       if (this.health <= 0) {
-        this.die();
+        if (isInvincible) {
+          this.health = CONSTANTS.ZOMBIE_HEALTH_MAX;
+        } else {
+          this.die();
+        }
         return;
       }
 
@@ -101,12 +107,18 @@ export class Zombie extends Entity {
     this.y += this.velocityY * deltaTime;
 
     if (!this.isBiting || !CONSTANTS.ZOMBIE_HEALTH_DECAY_DISABLED_DURING_BITE) {
-      this.health = Math.max(0, this.health - CONSTANTS.ZOMBIE_HEALTH_DECAY * deltaTime);
+      if (!isInvincible) {
+        this.health = Math.max(0, this.health - CONSTANTS.ZOMBIE_HEALTH_DECAY * deltaTime);
+      }
     }
 
     if (this.health <= 0) {
-      this.die();
-      return;
+      if (isInvincible) {
+        this.health = CONSTANTS.ZOMBIE_HEALTH_MAX;
+      } else {
+        this.die();
+        return;
+      }
     }
 
     super.update({ syncRotation: false });
@@ -157,6 +169,10 @@ export class Zombie extends Entity {
   }
 
   takeDamage(amount) {
+    if (this.scene?.debugInvincibleZombies) {
+      return;
+    }
+
     if (!this.isAlive) {
       return;
     }
@@ -169,6 +185,10 @@ export class Zombie extends Entity {
   }
 
   die() {
+    if (this.scene?.debugInvincibleZombies) {
+      return;
+    }
+
     if (!this.isAlive) {
       return;
     }

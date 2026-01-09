@@ -2,6 +2,7 @@
 import { CONSTANTS } from '../constants.js';
 import InputHandler from '../managers/InputHandler.js';
 import EntityManager from '../managers/EntityManager.js';
+import MapManager from '../managers/MapManager.js';
 import Zombie from '../entities/Zombie.js';
 import Human from '../entities/Human.js';
 import zombieIdleSheetUrl from '../../assets/zombie/zombie-idle-spritesheet.png';
@@ -23,6 +24,9 @@ export default class GameScene extends Phaser.Scene {
     this.inputHandler = null;
     this.simulationManager = null;
     this.mapManager = null;
+    this.rng = null;
+    this.debugInvincibleZombies = false;
+    this.debugHideFog = false;
   }
 
   /**
@@ -83,40 +87,34 @@ export default class GameScene extends Phaser.Scene {
     // Step 8: Initialize EntityManager
     this.entityManager = new EntityManager(this);
 
-    // Step 7/8: Create initial player zombie
-    const startX = CONSTANTS.WORLD_WIDTH / 2;
-    const startY = CONSTANTS.WORLD_HEIGHT / 2;
+    // Step 19: Initialize MapManager and generate map
+    this.mapManager = new MapManager(this);
+    const mapData = this.mapManager.generateMap(CONSTANTS.MAP_SEED);
+    this.rng = this.mapManager.rng;
+    if (this.mapManager.setFogHidden) {
+      this.mapManager.setFogHidden(this.debugHideFog);
+    }
+
+    // Step 7/8: Create initial player zombie at graveyard spawn
+    const spawn = mapData?.graveyard?.spawn ?? {
+      x: CONSTANTS.WORLD_WIDTH / 2,
+      y: CONSTANTS.WORLD_HEIGHT / 2,
+    };
+    const startX = spawn.x;
+    const startY = spawn.y;
     const playerZombie = new Zombie(this, startX, startY);
     this.entityManager.addZombie(playerZombie);
 
-    const civilian = new Human(this, startX + 180, startY - 120, 'civilian');
-    const patrolRouteOne = [
-      { x: startX - 260, y: startY - 80 },
-      { x: startX - 180, y: startY - 80 },
-      { x: startX - 180, y: startY + 20 },
-      { x: startX - 260, y: startY + 20 },
-    ];
-    const patrolRouteTwo = [
-      { x: startX + 120, y: startY + 160 },
-      { x: startX + 200, y: startY + 160 },
-      { x: startX + 200, y: startY + 240 },
-      { x: startX + 120, y: startY + 240 },
-    ];
-    const police = new Human(this, startX - 220, startY - 30, {
-      type: 'police',
-      patrolRoute: patrolRouteOne,
-    });
-    const militia = new Human(this, startX + 160, startY + 200, {
-      type: 'militia',
-      patrolRoute: patrolRouteTwo,
-    });
-
-    this.entityManager.addHuman(civilian);
-    this.entityManager.addHuman(police);
-    this.entityManager.addHuman(militia);
+    const humanSpawns = mapData?.humans ?? [];
+    for (const humanSpawn of humanSpawns) {
+      const human = new Human(this, humanSpawn.x, humanSpawn.y, {
+        type: humanSpawn.type,
+        patrolRoute: humanSpawn.patrolRoute,
+      });
+      this.entityManager.addHuman(human);
+    }
     console.log('Humans spawned:', this.entityManager.humans.length);
     // TODO: Step 15 - Initialize SimulationManager
-    // TODO: Step 19 - Initialize MapManager
 
     // Step 5: Setup camera to follow player (will be updated when player zombie exists)
     this.cameras.main.setBounds(0, 0, CONSTANTS.WORLD_WIDTH, CONSTANTS.WORLD_HEIGHT);
@@ -148,7 +146,10 @@ export default class GameScene extends Phaser.Scene {
       this.entityManager.updateAll(dt, this.inputHandler);
     }
     // TODO: Step 15 - Update SimulationManager (snapshots, rewind)
-    // TODO: Step 19 - Update MapManager (fog of war)
+
+    if (this.mapManager && this.entityManager) {
+      this.mapManager.updateFog(this.entityManager.zombies);
+    }
   }
 
   /**
@@ -201,6 +202,28 @@ export default class GameScene extends Phaser.Scene {
         nearestHuman.die();
         console.log('Debug: killed human', { type: nearestHuman.type });
       }
+    });
+
+    // Press 'I' to toggle zombie invincibility
+    this.input.keyboard.on('keydown-I', () => {
+      this.debugInvincibleZombies = !this.debugInvincibleZombies;
+      if (this.debugInvincibleZombies && this.entityManager) {
+        for (const zombie of this.entityManager.zombies) {
+          if (zombie && zombie.isAlive) {
+            zombie.health = CONSTANTS.ZOMBIE_HEALTH_MAX;
+          }
+        }
+      }
+      console.log('Debug: zombie invincibility', this.debugInvincibleZombies ? 'ON' : 'OFF');
+    });
+
+    // Press 'F' to toggle fog of war visibility
+    this.input.keyboard.on('keydown-F', () => {
+      this.debugHideFog = !this.debugHideFog;
+      if (this.mapManager?.setFogHidden) {
+        this.mapManager.setFogHidden(this.debugHideFog);
+      }
+      console.log('Debug: fog of war', this.debugHideFog ? 'HIDDEN' : 'VISIBLE');
     });
   }
 }

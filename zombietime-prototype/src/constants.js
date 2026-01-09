@@ -5,17 +5,17 @@
 
 export const CONSTANTS = {
   // Game world and rendering
-  CANVAS_WIDTH: 800,
-  CANVAS_HEIGHT: 600,
-  WORLD_WIDTH: 2000,
-  WORLD_HEIGHT: 2000,
+  CANVAS_WIDTH: 1920,
+  CANVAS_HEIGHT: 1080,
+  WORLD_WIDTH: 3250,
+  WORLD_HEIGHT: 3250,
   PHYSICS_ENGINE: 'matter', // Using Matter.js for advanced collision and raycasting
 
   // Zombie mechanics
-  ZOMBIE_SPEED: 100, // pixels/second
+  ZOMBIE_SPEED: 128, // pixels/second
   ZOMBIE_RUN_SPEED_MULTIPLIER: 1.5,
-  ZOMBIE_ROTATION_SPEED: 180, // degrees/second
-  ZOMBIE_RUNNING_ROTATION_REDUCTION: 0.6, // rotation speed multiplier when running
+  ZOMBIE_ROTATION_SPEED: 360, // degrees/second
+  ZOMBIE_RUNNING_ROTATION_REDUCTION: 0.2, // rotation speed multiplier when running
   ZOMBIE_HEALTH_MAX: 100,
   ZOMBIE_HEALTH_DECAY: 1, // per second
   ZOMBIE_HEALTH_DECAY_DISABLED_DURING_BITE: true,
@@ -31,8 +31,13 @@ export const CONSTANTS = {
   SNAPSHOT_INTERVAL: 0.1, // seconds between state snapshots
 
   // Fog of war
-  FOG_VISIBILITY_RADIUS: 150, // pixels around each zombie
+  FOG_VISIBILITY_RADIUS: 256, // pixels around each zombie
   FOG_PERSIST_ACROSS_REWIND: true,
+  FOG_BLUR_STEPS: 8,
+  FOG_BLUR_MAX_ALPHA: 0.45,
+  FOG_BLUR_FALLOFF_POWER: 2.8,
+  FOG_BLUR_CORE_ALPHA: 0.1,
+  FOG_BLUR_CORE_RATIO: 0.2,
 
   // Human mechanics
   HUMAN_ROTATION_SPEED: 180, // degrees/second
@@ -82,10 +87,77 @@ export const CONSTANTS = {
   MOLOTOV_DAMAGE_PER_SECOND: 30, // health reduction in fire
 
   // Map generation
-  MAP_BUILDING_COUNT: 8,
-  MAP_OBSTACLE_COUNT: 12,
-  MAP_MIN_BUILDING_SIZE: 50,
-  MAP_MAX_BUILDING_SIZE: 120,
+  MAP_SEED: 'graveyard-001',
+  MAP_BUILDING_COUNT: 15,
+  MAP_OBSTACLE_COUNT: 50,
+  MAP_MIN_BUILDING_SIZE: 128,
+  MAP_MAX_BUILDING_SIZE: 768,
+  MAP_BUILDING_MIN_SPACING: 64,
+  MAP_OBSTACLE_MIN_SIZE: 50,
+  MAP_OBSTACLE_MAX_SIZE: 100,
+  MAP_OBSTACLE_MIN_SPACING: 80,
+  MAP_GRID_CELL_SIZE: 32,
+  MAP_GRAVEYARD_WIDTH: 260,
+  MAP_GRAVEYARD_HEIGHT: 200,
+  MAP_GRAVEYARD_MARGIN: 80,
+  MAP_REACHABLE_AREA_MIN_RATIO: 0.55,
+  MAP_MAX_PLACEMENT_ATTEMPTS: 1000,
+  MAP_MAX_PLACEMENT_RESTARTS: 100,
+  MAP_HUMAN_MIN_SPACING: 40,
+  MAP_CLUSTER_SCATTER_RADIUS: 80,
+  MAP_PATROL_WAYPOINT_MIN: 3,
+  MAP_PATROL_WAYPOINT_MAX: 6,
+  MAP_PATROL_MIN_ROUTE_SPACING: 90,
+  MAP_PATROL_MAX_ATTEMPTS: 12,
+  MAP_HUMAN_WEIGHTS: {
+    civilian: 0.5,
+    police: 0.2,
+    swat: 0.1,
+    'spec-ops': 0.08,
+    militia: 0.08,
+    bomber: 0.04,
+  },
+  MAP_DISTANCE_BANDS: [
+    {
+      maxDistanceRatio: 0.35,
+      weightMultipliers: {
+        civilian: 1.4,
+        police: 1.1,
+        swat: 0.7,
+        'spec-ops': 0.4,
+        militia: 0.6,
+        bomber: 0.4,
+      },
+    },
+    {
+      maxDistanceRatio: 0.7,
+      weightMultipliers: {
+        civilian: 1.0,
+        police: 1.0,
+        swat: 1.0,
+        'spec-ops': 1.0,
+        militia: 1.0,
+        bomber: 0.8,
+      },
+    },
+    {
+      maxDistanceRatio: 1,
+      weightMultipliers: {
+        civilian: 0.6,
+        police: 0.9,
+        swat: 1.2,
+        'spec-ops': 1.4,
+        militia: 1.1,
+        bomber: 1.0,
+      },
+    },
+  ],
+  MAP_HUMAN_CLUSTERS: [
+    { types: ['civilian'], sizeRange: [2, 5], behavior: 'stationary', weight: 0.5 },
+    { types: ['civilian'], sizeRange: [1, 2], behavior: 'patrol', weight: 0.3 },
+    { types: ['police'], sizeRange: [1, 1], behavior: 'stationary', weight: 0.1 },
+    { types: ['police', 'swat'], sizeRange: [2, 3], behavior: 'patrol', weight: 0.1 },
+  ],
 
   // Procedural spawning
   HUMAN_SPAWN_COUNT: 10,
