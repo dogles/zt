@@ -21,19 +21,17 @@ export class EntityManager {
     this.nextEntityId = 1;
     this.nextTrailId = 1;
     this.bulletTrails = [];
-    this.trailGraphics = scene?.add?.graphics ? scene.add.graphics() : null;
-    if (this.trailGraphics?.setDepth) {
-      this.trailGraphics.setDepth(5);
-    }
+    this.trailGraphics = scene.add.graphics();
+    this.trailGraphics.setDepth(5);
   }
 
   addZombie(zombie) {
     this.assignEntityId(zombie);
-    if (zombie && zombie.controlMode == null) {
+    if (zombie.controlMode == null) {
       zombie.controlMode = 'player';
     }
-    if (zombie && typeof zombie.spawnTime !== 'number') {
-      zombie.spawnTime = this.scene?.simulationManager?.simulationTime ?? 0;
+    if (typeof zombie.spawnTime !== 'number') {
+      zombie.spawnTime = this.scene.simulationManager.simulationTime;
     }
     this.zombies.push(zombie);
 
@@ -41,10 +39,10 @@ export class EntityManager {
       this.playerZombie = zombie;
     }
 
-    if (zombie?.controlMode === 'player') {
-      this.scene?.simulationManager?.startZombieLog?.(zombie);
+    if (zombie.controlMode === 'player') {
+      this.scene.simulationManager.startZombieLog(zombie);
     } else {
-      this.scene?.simulationManager?.attachReplayLog?.(zombie);
+      this.scene.simulationManager.attachReplayLog(zombie);
     }
   }
 
@@ -60,10 +58,6 @@ export class EntityManager {
   }
 
   addBullet(bullet) {
-    if (!bullet) {
-      return;
-    }
-
     this.assignEntityId(bullet);
     this.bullets.push(bullet);
   }
@@ -84,18 +78,14 @@ export class EntityManager {
     this.capturePreviousState();
     this.sortEntitiesById();
 
-    const isDetached = Boolean(this.scene?.isDetached);
+    const isDetached = Boolean(this.scene.isDetached);
     for (const zombie of this.zombies) {
       const inputSource = zombie === this.playerZombie && !isDetached ? inputs : null;
-      if (zombie && typeof zombie.updateSim === 'function') {
-        zombie.updateSim(deltaTime, inputSource);
-      }
+      zombie.updateSim(deltaTime, inputSource);
     }
 
     for (const human of this.humans) {
-      if (human && typeof human.updateSim === 'function') {
-        human.updateSim(deltaTime, this.zombies);
-      }
+      human.updateSim(deltaTime, this.zombies);
     }
 
     this.updateBulletsSim(deltaTime);
@@ -111,27 +101,19 @@ export class EntityManager {
 
   updateRender(alpha) {
     for (const zombie of this.zombies) {
-      if (zombie && typeof zombie.updateRender === 'function') {
-        zombie.updateRender(alpha);
-      }
+      zombie.updateRender(alpha);
     }
 
     for (const human of this.humans) {
-      if (human && typeof human.updateRender === 'function') {
-        human.updateRender(alpha);
-      }
+      human.updateRender(alpha);
     }
 
     for (const corpse of this.corpses) {
-      if (corpse && typeof corpse.updateRender === 'function') {
-        corpse.updateRender(alpha);
-      }
+      corpse.updateRender(alpha);
     }
 
     for (const bullet of this.bullets) {
-      if (bullet && typeof bullet.updateRender === 'function') {
-        bullet.updateRender(alpha);
-      }
+      bullet.updateRender(alpha);
     }
 
     this.renderBulletTrails();
@@ -139,53 +121,37 @@ export class EntityManager {
 
   capturePreviousState() {
     for (const zombie of this.zombies) {
-      if (zombie && typeof zombie.capturePreviousState === 'function') {
-        zombie.capturePreviousState();
-      }
+      zombie.capturePreviousState();
     }
 
     for (const human of this.humans) {
-      if (human && typeof human.capturePreviousState === 'function') {
-        human.capturePreviousState();
-      }
+      human.capturePreviousState();
     }
 
     for (const corpse of this.corpses) {
-      if (corpse && typeof corpse.capturePreviousState === 'function') {
-        corpse.capturePreviousState();
-      }
+      corpse.capturePreviousState();
     }
 
     for (const bullet of this.bullets) {
-      if (bullet && typeof bullet.capturePreviousState === 'function') {
-        bullet.capturePreviousState();
-      }
+      bullet.capturePreviousState();
     }
   }
 
   syncFromPhysics() {
     for (const zombie of this.zombies) {
-      if (zombie && typeof zombie.syncFromBody === 'function') {
-        zombie.syncFromBody({ syncRotation: false });
-      }
+      zombie.syncFromBody({ syncRotation: false });
     }
 
     for (const human of this.humans) {
-      if (human && typeof human.syncFromBody === 'function') {
-        human.syncFromBody({ syncRotation: false });
-      }
+      human.syncFromBody({ syncRotation: false });
     }
 
     for (const corpse of this.corpses) {
-      if (corpse && typeof corpse.syncFromBody === 'function') {
-        corpse.syncFromBody({ syncRotation: false });
-      }
+      corpse.syncFromBody({ syncRotation: false });
     }
 
     for (const bullet of this.bullets) {
-      if (bullet && typeof bullet.syncFromBody === 'function') {
-        bullet.syncFromBody();
-      }
+      bullet.syncFromBody();
     }
   }
 
@@ -246,25 +212,19 @@ export class EntityManager {
       if (zombie.controlMode !== 'replay') {
         continue;
       }
-      if (typeof zombie.consumeReplayBites === 'function') {
-        zombie.consumeReplayBites();
-      }
+      zombie.consumeReplayBites();
     }
   }
 
   updateBulletsSim(deltaTime) {
     for (const bullet of this.bullets) {
-      if (bullet && typeof bullet.updateSim === 'function') {
-        bullet.updateSim(deltaTime);
-      }
+      bullet.updateSim(deltaTime);
     }
   }
 
   updateBulletsPost(deltaTime) {
     for (const bullet of this.bullets) {
-      if (bullet && typeof bullet.postSimUpdate === 'function') {
-        bullet.postSimUpdate(deltaTime);
-      }
+      bullet.postSimUpdate(deltaTime);
 
       if (!bullet || !bullet.isActive) {
         continue;
@@ -280,10 +240,6 @@ export class EntityManager {
   }
 
   assignEntityId(entity) {
-    if (!entity) {
-      return null;
-    }
-
     if (Number.isInteger(entity.id)) {
       this.nextEntityId = Math.max(this.nextEntityId, entity.id + 1);
       return entity.id;
@@ -296,9 +252,6 @@ export class EntityManager {
   }
 
   addBulletTrailSegment(segment) {
-    if (!segment) {
-      return;
-    }
     const id = this.nextTrailId;
     this.nextTrailId += 1;
     const maxLife = segment.maxLife ?? segment.life ?? CONSTANTS.BULLET_TRAIL_FADE_DURATION;
@@ -318,10 +271,6 @@ export class EntityManager {
   }
 
   renderBulletTrails() {
-    if (!this.trailGraphics) {
-      return;
-    }
-
     this.trailGraphics.clear();
     for (const segment of this.bulletTrails) {
       const maxLife = segment.maxLife ?? CONSTANTS.BULLET_TRAIL_FADE_DURATION;
@@ -335,11 +284,11 @@ export class EntityManager {
   }
 
   sortEntitiesById() {
-    const byId = (a, b) => (a?.id ?? 0) - (b?.id ?? 0);
+    const byId = (a, b) => a.id - b.id;
     this.zombies.sort(byId);
     this.humans.sort(byId);
     this.corpses.sort((a, b) => {
-      if (a?.createdAt != null && b?.createdAt != null) {
+      if (a.createdAt != null && b.createdAt != null) {
         return a.createdAt - b.createdAt;
       }
       return byId(a, b);
@@ -409,10 +358,8 @@ export class EntityManager {
           actorA.y -= ny * moveA;
           actorA.velocityX = 0;
           actorA.velocityY = 0;
-          if (actorA.bodySprite?.setPosition) {
+          if (actorA.bodySprite) {
             actorA.bodySprite.setPosition(actorA.x, actorA.y);
-          }
-          if (actorA.bodySprite?.setVelocity) {
             actorA.bodySprite.setVelocity(0, 0);
           }
         }
@@ -422,10 +369,8 @@ export class EntityManager {
           actorB.y += ny * moveB;
           actorB.velocityX = 0;
           actorB.velocityY = 0;
-          if (actorB.bodySprite?.setPosition) {
+          if (actorB.bodySprite) {
             actorB.bodySprite.setPosition(actorB.x, actorB.y);
-          }
-          if (actorB.bodySprite?.setVelocity) {
             actorB.bodySprite.setVelocity(0, 0);
           }
         }
@@ -468,20 +413,16 @@ export class EntityManager {
 
   clearEntities() {
     for (const zombie of this.zombies) {
-      zombie?.destroy?.();
+      zombie.destroy();
     }
     for (const human of this.humans) {
-      human?.destroy?.();
+      human.destroy();
     }
     for (const corpse of this.corpses) {
-      corpse?.destroy?.();
+      corpse.destroy();
     }
     for (const bullet of this.bullets) {
-      if (bullet?.deactivate) {
-        bullet.deactivate();
-      } else {
-        bullet?.destroy?.();
-      }
+      bullet.deactivate();
     }
 
     this.zombies = [];
@@ -497,21 +438,12 @@ export class EntityManager {
 
   createSnapshot() {
     return {
-      zombies: this.zombies.map((zombie) =>
-        typeof zombie.serialize === 'function' ? zombie.serialize() : null
-      ).filter(Boolean),
-      humans: this.humans.map((human) =>
-        typeof human.serialize === 'function' ? human.serialize() : null
-      ).filter(Boolean),
-      corpses: this.corpses.map((corpse) =>
-        typeof corpse.serialize === 'function' ? corpse.serialize() : null
-      ).filter(Boolean),
+      zombies: this.zombies.map((zombie) => zombie.serialize()),
+      humans: this.humans.map((human) => human.serialize()),
+      corpses: this.corpses.map((corpse) => corpse.serialize()),
       bullets: this.bullets
-        .filter((bullet) => bullet?.isActive)
-        .map((bullet) =>
-          typeof bullet.serialize === 'function' ? bullet.serialize() : null
-        )
-        .filter(Boolean),
+        .filter((bullet) => bullet.isActive)
+        .map((bullet) => bullet.serialize()),
       trails: this.bulletTrails.map((segment) => ({ ...segment })),
       globals: {
         playerZombieId: this.playerZombie?.id ?? null,
@@ -520,10 +452,6 @@ export class EntityManager {
   }
 
   applySnapshot(snapshot) {
-    if (!snapshot) {
-      return;
-    }
-
     this.clearEntities();
     this.bulletTrails = Array.isArray(snapshot.trails)
       ? snapshot.trails.map((segment) => ({ ...segment }))
@@ -544,9 +472,7 @@ export class EntityManager {
       const zombie = new Zombie(this.scene, state.x, state.y);
       zombie.id = state.id;
       maxEntityId = Math.max(maxEntityId, zombie.id ?? 0);
-      if (zombie.applySnapshot) {
-        zombie.applySnapshot(state, entityLookup);
-      }
+      zombie.applySnapshot(state, entityLookup);
       this.zombies.push(zombie);
       entityLookup.set(zombie.id, zombie);
     }
@@ -559,9 +485,7 @@ export class EntityManager {
       });
       human.id = state.id;
       maxEntityId = Math.max(maxEntityId, human.id ?? 0);
-      if (human.applySnapshot) {
-        human.applySnapshot(state, entityLookup);
-      }
+      human.applySnapshot(state, entityLookup);
       this.humans.push(human);
       entityLookup.set(human.id, human);
     }
@@ -571,9 +495,7 @@ export class EntityManager {
       const corpse = new Corpse(this.scene, state.x, state.y, state.humanType);
       corpse.id = state.id;
       maxEntityId = Math.max(maxEntityId, corpse.id ?? 0);
-      if (corpse.applySnapshot) {
-        corpse.applySnapshot(state, entityLookup);
-      }
+      corpse.applySnapshot(state, entityLookup);
       this.corpses.push(corpse);
       entityLookup.set(corpse.id, corpse);
     }
@@ -592,9 +514,7 @@ export class EntityManager {
       );
       bullet.id = state.id;
       maxEntityId = Math.max(maxEntityId, bullet.id ?? 0);
-      if (bullet.applySnapshot) {
-        bullet.applySnapshot(state, entityLookup);
-      }
+      bullet.applySnapshot(state, entityLookup);
       this.bullets.push(bullet);
       entityLookup.set(bullet.id, bullet);
     }
@@ -603,7 +523,7 @@ export class EntityManager {
     this.nextTrailId = Math.max(this.nextTrailId, maxTrailId + 1);
 
     for (const zombie of this.zombies) {
-      this.scene?.simulationManager?.attachReplayLog?.(zombie);
+      this.scene.simulationManager.attachReplayLog(zombie);
     }
 
     const playerId = snapshot.globals?.playerZombieId ?? null;
@@ -612,13 +532,13 @@ export class EntityManager {
       : null;
 
     for (const zombie of this.zombies) {
-      zombie?.resolveSnapshotReferences?.(entityLookup);
+      zombie.resolveSnapshotReferences(entityLookup);
     }
     for (const human of this.humans) {
-      human?.resolveSnapshotReferences?.(entityLookup);
+      human.resolveSnapshotReferences(entityLookup);
     }
     for (const bullet of this.bullets) {
-      bullet?.resolveSnapshotReferences?.(entityLookup);
+      bullet.resolveSnapshotReferences(entityLookup);
     }
   }
 

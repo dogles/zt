@@ -133,6 +133,7 @@ export class Human extends Entity {
     const color = HUMAN_COLORS[type] ?? HUMAN_COLORS.civilian;
 
     const spriteSize = CONSTANTS.HUMAN_SPRITE_SIZE;
+    const categories = scene.mapManager.collisionCategories;
 
     super(scene, x, y, {
       textureKey: 'cop-idle',
@@ -145,13 +146,8 @@ export class Human extends Entity {
         radius: CONSTANTS.HUMAN_COLLISION_RADIUS,
         frictionAir: 0.1,
         label: 'human',
-        collisionCategory: scene?.mapManager?.collisionCategories?.actor,
-        collidesWith: scene?.mapManager?.collisionCategories
-          ? [
-              scene.mapManager.collisionCategories.building,
-              scene.mapManager.collisionCategories.obstacle,
-            ]
-          : undefined,
+        collisionCategory: categories.actor,
+        collidesWith: [categories.building, categories.obstacle],
       },
     });
 
@@ -175,7 +171,7 @@ export class Human extends Entity {
     this.waypointThreshold = 8;
     this.lastFacingAngle = null;
     this.collisionRadius = CONSTANTS.HUMAN_COLLISION_RADIUS ?? spriteSize / 2;
-    this.usesPhysics = Boolean(this.bodySprite?.body);
+    this.usesPhysics = Boolean(this.bodySprite.body);
     this.syncRenderRotation = false;
     this.pendingBitingZombieIds = [];
 
@@ -187,7 +183,7 @@ export class Human extends Entity {
       return;
     }
 
-    const usesPhysics = this.usesPhysics && this.bodySprite?.body;
+    const usesPhysics = this.usesPhysics && this.bodySprite.body;
 
     if (this.weapon) {
       this.weapon.update(deltaTime);
@@ -199,7 +195,7 @@ export class Human extends Entity {
       );
       this.velocityX = 0;
       this.velocityY = 0;
-      if (usesPhysics && this.bodySprite?.setVelocity) {
+      if (usesPhysics) {
         this.bodySprite.setVelocity(0, 0);
       }
       this.updateSpriteFacing();
@@ -209,7 +205,7 @@ export class Human extends Entity {
     if (this.weapon && this.weapon.isReloading && this.weapon.isReloading()) {
       this.velocityX = 0;
       this.velocityY = 0;
-      if (usesPhysics && this.bodySprite?.setVelocity) {
+      if (usesPhysics) {
         this.bodySprite.setVelocity(0, 0);
       }
       this.updateSpriteFacing();
@@ -409,11 +405,7 @@ export class Human extends Entity {
   }
 
   getRandom() {
-    if (this.scene && typeof this.scene.rng === 'function') {
-      return this.scene.rng();
-    }
-
-    return Math.random();
+    return this.scene.rng();
   }
 
   isTargetVisible(target) {
@@ -421,12 +413,8 @@ export class Human extends Entity {
       return false;
     }
 
-    const mapManager = this.scene?.mapManager;
-    if (mapManager && typeof mapManager.isBlocked === 'function') {
-      return !mapManager.isBlocked(this.x, this.y, target.x, target.y);
-    }
-
-    return true;
+    const mapManager = this.scene.mapManager;
+    return !mapManager.isBlocked(this.x, this.y, target.x, target.y);
   }
 
   findNearestZombie(zombies, radius) {
@@ -475,7 +463,7 @@ export class Human extends Entity {
   moveForward(speed, deltaTime) {
     this.velocityX = Math.cos(this.rotation) * speed;
     this.velocityY = Math.sin(this.rotation) * speed;
-    if (this.usesPhysics && this.bodySprite?.setVelocity) {
+    if (this.usesPhysics) {
       const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
       this.bodySprite.setVelocity(
         this.velocityX * velocityScale,
@@ -492,7 +480,7 @@ export class Human extends Entity {
     if (!this.patrolRoute || this.patrolRoute.length === 0) {
       this.velocityX = 0;
       this.velocityY = 0;
-      if (this.usesPhysics && this.bodySprite?.setVelocity) {
+      if (this.usesPhysics) {
         this.bodySprite.setVelocity(0, 0);
       }
       return;
@@ -506,11 +494,9 @@ export class Human extends Entity {
     if (distance <= this.waypointThreshold) {
       this.x = target.x;
       this.y = target.y;
-      if (this.usesPhysics && this.bodySprite) {
+      if (this.usesPhysics) {
         this.bodySprite.setPosition(this.x, this.y);
-        if (this.bodySprite.setVelocity) {
-          this.bodySprite.setVelocity(0, 0);
-        }
+        this.bodySprite.setVelocity(0, 0);
       }
       this.currentWaypointIndex =
         (this.currentWaypointIndex + 1) % this.patrolRoute.length;
@@ -527,7 +513,7 @@ export class Human extends Entity {
     const clampedStep = Math.min(step, distance);
     this.velocityX = Math.cos(this.rotation) * speed;
     this.velocityY = Math.sin(this.rotation) * speed;
-    if (this.usesPhysics && this.bodySprite?.setVelocity) {
+    if (this.usesPhysics) {
       const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
       const appliedSpeed = deltaTime > 0 ? clampedStep / deltaTime : 0;
       this.bodySprite.setVelocity(
@@ -552,7 +538,7 @@ export class Human extends Entity {
     this.turnToward(targetAngle, deltaTime);
     this.velocityX = 0;
     this.velocityY = 0;
-    if (this.usesPhysics && this.bodySprite?.setVelocity) {
+    if (this.usesPhysics) {
       this.bodySprite.setVelocity(0, 0);
     }
     this.attack(target);
@@ -568,7 +554,7 @@ export class Human extends Entity {
     if (distance <= CONSTANTS.MELEE_DAMAGE_RANGE) {
       this.velocityX = 0;
       this.velocityY = 0;
-      if (this.usesPhysics && this.bodySprite?.setVelocity) {
+      if (this.usesPhysics) {
         this.bodySprite.setVelocity(0, 0);
       }
       this.attack(target);
@@ -580,10 +566,6 @@ export class Human extends Entity {
   }
 
   spawnBullet(angle, speed, damage, kind = 'bullet') {
-    if (!this.scene || !this.scene.entityManager) {
-      return;
-    }
-
     const vx = Math.cos(angle) * speed;
     const vy = Math.sin(angle) * speed;
     const bullet = new Bullet(this.scene, this.x, this.y, vx, vy, damage, {
@@ -610,9 +592,7 @@ export class Human extends Entity {
     this.bitingZombies.add(zombie);
 
     for (const biter of this.bitingZombies) {
-      if (biter && biter.resetBiteTimer) {
-        biter.resetBiteTimer(this);
-      }
+      biter.resetBiteTimer(this);
     }
   }
 
@@ -634,9 +614,7 @@ export class Human extends Entity {
 
   clearBites() {
     for (const zombie of this.bitingZombies) {
-      if (zombie && zombie.cancelBite) {
-        zombie.cancelBite(this);
-      }
+      zombie.cancelBite(this);
     }
     this.bitingZombies.clear();
   }
@@ -664,9 +642,7 @@ export class Human extends Entity {
     this.velocityY = 0;
 
     const corpse = new Corpse(this.scene, this.x, this.y, this.type);
-    if (this.scene?.entityManager) {
-      this.scene.entityManager.addCorpse(corpse);
-    }
+    this.scene.entityManager.addCorpse(corpse);
 
     this.destroy();
   }
@@ -686,7 +662,7 @@ export class Human extends Entity {
       currentWaypointIndex: this.currentWaypointIndex,
       hasThrownMolotov: this.hasThrownMolotov,
       bitingZombieIds: Array.from(this.bitingZombies).map((zombie) => zombie.id),
-      weaponState: this.weapon?.getState?.() ?? null,
+      weaponState: this.weapon ? this.weapon.getState() : null,
     };
   }
 
@@ -706,14 +682,12 @@ export class Human extends Entity {
       ? state.bitingZombieIds
       : [];
 
-    if (this.weapon && typeof this.weapon.applyState === 'function') {
+    if (this.weapon) {
       this.weapon.applyState(state.weaponState);
     }
 
-    if (this.bodySprite?.setPosition) {
+    if (this.bodySprite) {
       this.bodySprite.setPosition(this.x, this.y);
-    }
-    if (this.bodySprite?.setVelocity) {
       const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
       this.bodySprite.setVelocity(
         this.velocityX * velocityScale,

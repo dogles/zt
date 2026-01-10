@@ -9,6 +9,7 @@ import Entity from './Entity.js';
 export class Zombie extends Entity {
   constructor(scene, x, y) {
     const spriteSize = CONSTANTS.ZOMBIE_SPRITE_SIZE;
+    const categories = scene.mapManager.collisionCategories;
     super(scene, x, y, {
       textureKey: 'zombie-idle',
       width: spriteSize,
@@ -20,13 +21,8 @@ export class Zombie extends Entity {
         radius: CONSTANTS.ZOMBIE_COLLISION_RADIUS,
         frictionAir: 0.1,
         label: 'zombie',
-        collisionCategory: scene?.mapManager?.collisionCategories?.actor,
-        collidesWith: scene?.mapManager?.collisionCategories
-          ? [
-              scene.mapManager.collisionCategories.building,
-              scene.mapManager.collisionCategories.obstacle,
-            ]
-          : undefined,
+        collisionCategory: categories.actor,
+        collidesWith: [categories.building, categories.obstacle],
       },
     });
 
@@ -46,11 +42,11 @@ export class Zombie extends Entity {
     this.biteTarget = null;
     this.lastFacingAngle = null;
     this.collisionRadius = CONSTANTS.ZOMBIE_COLLISION_RADIUS ?? spriteSize / 2;
-    this.usesPhysics = Boolean(this.bodySprite?.body);
+    this.usesPhysics = Boolean(this.bodySprite.body);
     this.syncRenderRotation = false;
     this.pendingBiteTargetId = null;
     this.controlMode = 'player';
-    this.spawnTime = scene?.simulationManager?.simulationTime ?? 0;
+    this.spawnTime = scene.simulationManager.simulationTime;
     this.deathTime = null;
     this.actionLog = null;
     this.replayIndex = 0;
@@ -65,14 +61,14 @@ export class Zombie extends Entity {
       return;
     }
 
-    const isInvincible = Boolean(this.scene?.debugInvincibleZombies);
-    const usesPhysics = this.usesPhysics && this.bodySprite?.body;
+    const isInvincible = Boolean(this.scene.debugInvincibleZombies);
+    const usesPhysics = this.usesPhysics && this.bodySprite.body;
 
     if (this.isBiting) {
       this.biteTimer = Math.max(0, this.biteTimer - deltaTime);
       this.velocityX = 0;
       this.velocityY = 0;
-      if (usesPhysics && this.bodySprite?.setVelocity) {
+      if (usesPhysics) {
         this.bodySprite.setVelocity(0, 0);
       }
 
@@ -109,7 +105,7 @@ export class Zombie extends Entity {
 
     let targetAngle = this.rotation;
     let isRunning = false;
-    const simTime = this.scene?.simulationManager?.simulationTime ?? 0;
+    const simTime = this.scene.simulationManager.simulationTime;
     const elapsed = simTime - this.spawnTime;
 
     if (this.controlMode === 'replay') {
@@ -158,7 +154,7 @@ export class Zombie extends Entity {
     this.velocityX = Math.cos(this.rotation) * speed;
     this.velocityY = Math.sin(this.rotation) * speed;
 
-    if (usesPhysics && this.bodySprite?.setVelocity) {
+    if (usesPhysics) {
       const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
       this.bodySprite.setVelocity(
         this.velocityX * velocityScale,
@@ -237,7 +233,7 @@ export class Zombie extends Entity {
   }
 
   takeDamage(amount) {
-    if (this.scene?.debugInvincibleZombies) {
+    if (this.scene.debugInvincibleZombies) {
       return;
     }
 
@@ -253,7 +249,7 @@ export class Zombie extends Entity {
   }
 
   die() {
-    if (this.scene?.debugInvincibleZombies) {
+    if (this.scene.debugInvincibleZombies) {
       return;
     }
 
@@ -274,9 +270,9 @@ export class Zombie extends Entity {
     this.biteTimer = 0;
 
     if (this.controlMode === 'player') {
-      const simTime = this.scene?.simulationManager?.simulationTime ?? 0;
+      const simTime = this.scene.simulationManager.simulationTime;
       this.deathTime = Math.max(0, simTime - this.spawnTime);
-      this.scene?.simulationManager?.recordZombieDeath?.(this);
+      this.scene.simulationManager.recordZombieDeath(this);
     }
 
     if (this.sprite && this.sprite.setTint) {
@@ -347,7 +343,7 @@ export class Zombie extends Entity {
   stopMovement() {
     this.velocityX = 0;
     this.velocityY = 0;
-    if (this.usesPhysics && this.bodySprite?.setVelocity) {
+    if (this.usesPhysics) {
       this.bodySprite.setVelocity(0, 0);
     }
   }
@@ -439,14 +435,14 @@ export class Zombie extends Entity {
     }
 
     if (!this.actionLog) {
-      this.scene?.simulationManager?.startZombieLog?.(this);
+      this.scene.simulationManager.startZombieLog(this);
     }
 
     if (!this.actionLog || !Array.isArray(this.actionLog.actions)) {
       return;
     }
 
-    const simTime = this.scene?.simulationManager?.simulationTime ?? 0;
+    const simTime = this.scene.simulationManager.simulationTime;
     const elapsed = simTime - this.spawnTime;
     this.actionLog.actions.push({
       time: Math.max(0, elapsed),
@@ -538,7 +534,7 @@ export class Zombie extends Entity {
       return false;
     }
 
-    const target = this.scene?.entityManager?.getHumanById?.(action.targetId);
+    const target = this.scene.entityManager.getHumanById(action.targetId);
     if (!target || !target.isAlive) {
       console.warn('Replay bite target not found or not alive:', action.targetId);
       return false;
@@ -612,10 +608,8 @@ export class Zombie extends Entity {
     this.replayInvalidated = false;
     this.pendingReplayBites = [];
 
-    if (this.bodySprite?.setPosition) {
+    if (this.bodySprite) {
       this.bodySprite.setPosition(this.x, this.y);
-    }
-    if (this.bodySprite?.setVelocity) {
       const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
       this.bodySprite.setVelocity(
         this.velocityX * velocityScale,

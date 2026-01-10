@@ -33,46 +33,26 @@ export class Bullet {
     this.trailColor = color;
     Entity.ensurePlaceholderTexture(scene, textureKey, BULLET_SIZE, BULLET_SIZE, color);
 
-    if (scene.matter) {
-      this.bodySprite = scene.matter.add.sprite(x, y, textureKey);
-      this.bodySprite.setSensor(true);
-      if (this.bodySprite.setIgnoreGravity) {
-        this.bodySprite.setIgnoreGravity(true);
-      }
-      if (this.bodySprite.setCircle) {
-        this.bodySprite.setCircle(BULLET_SIZE / 2);
-      }
-      if (this.bodySprite.setFrictionAir) {
-        this.bodySprite.setFrictionAir(0);
-      }
-      const categories = scene.mapManager?.collisionCategories;
-      if (categories) {
-        if (this.bodySprite.setCollisionCategory) {
-          this.bodySprite.setCollisionCategory(categories.bullet);
-        }
-        if (this.bodySprite.setCollidesWith) {
-          this.bodySprite.setCollidesWith([categories.building]);
-        }
-      }
-      if (this.bodySprite.body) {
-        this.bodySprite.body.label = 'bullet';
-      }
-      if (this.bodySprite.setData) {
-        this.bodySprite.setData('entity', this);
-        this.bodySprite.setData('entityType', 'bullet');
-      }
-      if (this.bodySprite.setVelocity) {
-        const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
-        this.bodySprite.setVelocity(
-          this.velocityX * velocityScale,
-          this.velocityY * velocityScale
-        );
-      }
-      if (this.bodySprite.setVisible) {
-        this.bodySprite.setVisible(false);
-      }
-      this.usesPhysics = Boolean(this.bodySprite.body);
+    this.bodySprite = scene.matter.add.sprite(x, y, textureKey);
+    this.bodySprite.setSensor(true);
+    this.bodySprite.setIgnoreGravity(true);
+    this.bodySprite.setCircle(BULLET_SIZE / 2);
+    this.bodySprite.setFrictionAir(0);
+    const categories = scene.mapManager.collisionCategories;
+    this.bodySprite.setCollisionCategory(categories.bullet);
+    this.bodySprite.setCollidesWith([categories.building]);
+    if (this.bodySprite.body) {
+      this.bodySprite.body.label = 'bullet';
     }
+    this.bodySprite.setData('entity', this);
+    this.bodySprite.setData('entityType', 'bullet');
+    const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
+    this.bodySprite.setVelocity(
+      this.velocityX * velocityScale,
+      this.velocityY * velocityScale
+    );
+    this.bodySprite.setVisible(false);
+    this.usesPhysics = Boolean(this.bodySprite.body);
 
     this.sprite = scene.add.sprite(x, y, textureKey);
     this.sprite.setOrigin(0.5, 0.5);
@@ -99,7 +79,7 @@ export class Bullet {
       return;
     }
 
-    if (this.usesPhysics && this.bodySprite?.setVelocity) {
+    if (this.usesPhysics) {
       const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
       this.bodySprite.setVelocity(
         this.velocityX * velocityScale,
@@ -117,18 +97,16 @@ export class Bullet {
       return;
     }
 
-    const entityManager = this.scene?.entityManager;
-    if (entityManager && typeof entityManager.addBulletTrailSegment === 'function') {
-      entityManager.addBulletTrailSegment({
-        x1: this.prevX,
-        y1: this.prevY,
-        x2: this.x,
-        y2: this.y,
-        life: CONSTANTS.BULLET_TRAIL_FADE_DURATION,
-        maxLife: CONSTANTS.BULLET_TRAIL_FADE_DURATION,
-        color: this.trailColor,
-      });
-    }
+    const entityManager = this.scene.entityManager;
+    entityManager.addBulletTrailSegment({
+      x1: this.prevX,
+      y1: this.prevY,
+      x2: this.x,
+      y2: this.y,
+      life: CONSTANTS.BULLET_TRAIL_FADE_DURATION,
+      maxLife: CONSTANTS.BULLET_TRAIL_FADE_DURATION,
+      color: this.trailColor,
+    });
 
     if (
       this.x < 0 ||
@@ -140,11 +118,9 @@ export class Bullet {
       return;
     }
 
-    const mapManager = this.scene?.mapManager;
-    if (mapManager && typeof mapManager.isBlocked === 'function') {
-      if (mapManager.isBlocked(this.prevX, this.prevY, this.x, this.y)) {
-        this.deactivate();
-      }
+    const mapManager = this.scene.mapManager;
+    if (mapManager.isBlocked(this.prevX, this.prevY, this.x, this.y)) {
+      this.deactivate();
     }
   }
 
@@ -164,9 +140,7 @@ export class Bullet {
       return;
     }
 
-    if (typeof target.takeDamage === 'function') {
-      target.takeDamage(this.damage);
-    }
+    target.takeDamage(this.damage);
 
     this.deactivate();
   }
@@ -210,10 +184,8 @@ export class Bullet {
     this.pendingOwnerId = state.ownerId ?? null;
     this.trailColor = this.kind === 'molotov' ? MOLOTOV_COLOR : BULLET_COLOR;
 
-    if (this.bodySprite?.setPosition) {
+    if (this.bodySprite) {
       this.bodySprite.setPosition(this.x, this.y);
-    }
-    if (this.bodySprite?.setVelocity) {
       const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
       this.bodySprite.setVelocity(
         this.velocityX * velocityScale,

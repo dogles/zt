@@ -13,6 +13,15 @@
 - `zombietime-prototype/assets/`: runtime spritesheets and processed assets.
 - `zombietime-prototype/scripts/`: PowerShell sprite pipeline scripts.
 
+## Coding standards
+- Use ES modules with explicit relative paths and `.js` extensions; classes typically have both a named export and a default export.
+- Keep formatting consistent with existing files: 2-space indentation, semicolons, single quotes, and `const` by default.
+- Prefer guard clauses for expected optional cases (e.g., destroyed entities) while enforcing required state with explicit errors.
+- Do not guard for cases that are unexpected. Allow the JS runtime to throw exceptions, so that they can be noticed and debugged. (E.g., scene or required sprites/managers should always exist, object member variables should have the presumed type).
+- Split simulation and render phases (`updateSim`/`postSimUpdate`/`updateRender`) and keep `prev` state for interpolation.
+- Put gameplay tunables in `src/constants.js`; small file-local values (sizes/colors) can be `const` at the top.
+- Entity state should be serializable for rewind (`serialize`/`applySnapshot`/`resolveSnapshotReferences`), and Matter bodies should be kept in sync with entity state.
+
 ## Core loop and architecture
 - `GameScene` owns input, managers, Matter world, camera follow, and debug controls.
 - `SimulationManager` runs the fixed-step sim (30hz default), snapshots, rewind, and replay.

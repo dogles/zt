@@ -73,9 +73,7 @@ export default class GameScene extends Phaser.Scene {
 
     // Set world bounds
     this.matter.world.setBounds(0, 0, CONSTANTS.WORLD_WIDTH, CONSTANTS.WORLD_HEIGHT);
-    if (this.matter?.world) {
-      this.matter.world.autoUpdate = false;
-    }
+    this.matter.world.autoUpdate = false;
     const matter = Phaser?.Physics?.Matter?.Matter;
     if (matter?.Common && matter?.Body) {
       const baseDelta =
@@ -125,13 +123,9 @@ export default class GameScene extends Phaser.Scene {
     const mapSeed = this.mapSeed ?? CONSTANTS.MAP_SEED;
     const mapData = this.mapManager.generateMap(mapSeed);
     this.rng = this.mapManager.rng;
-    if (this.mapManager.setFogHidden) {
-      this.mapManager.setFogHidden(this.debugHideFog);
-    }
+    this.mapManager.setFogHidden(this.debugHideFog);
 
-    if (this.matter?.world) {
-      this.matter.world.on('collisionstart', this.handleMatterCollision, this);
-    }
+    this.matter.world.on('collisionstart', this.handleMatterCollision, this);
 
     // Step 7/8: Create initial player zombie at graveyard spawn
     const spawn = mapData?.graveyard?.spawn ?? {
@@ -272,9 +266,7 @@ export default class GameScene extends Phaser.Scene {
     // Press 'F' to toggle fog of war visibility
     this.input.keyboard.on('keydown-F', () => {
       this.debugHideFog = !this.debugHideFog;
-      if (this.mapManager?.setFogHidden) {
-        this.mapManager.setFogHidden(this.debugHideFog);
-      }
+      this.mapManager.setFogHidden(this.debugHideFog);
       console.log('Debug: fog of war', this.debugHideFog ? 'HIDDEN' : 'VISIBLE');
     });
 

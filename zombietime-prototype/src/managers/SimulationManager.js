@@ -45,14 +45,10 @@ export class SimulationManager {
       return;
     }
 
-    if (!entityManager || typeof entityManager.createSnapshot !== 'function') {
-      return;
-    }
-
     const snapshot = entityManager.createSnapshot();
     snapshot.time = this.simulationTime;
     snapshot.step = this.simulationStep;
-    snapshot.rngState = this.scene?.mapManager?.getRngState?.() ?? null;
+    snapshot.rngState = this.scene.mapManager.getRngState();
 
     this.snapshots.push(snapshot);
     this.lastSnapshotStep = this.simulationStep;
@@ -65,7 +61,7 @@ export class SimulationManager {
 
     const existing = this.replayLogs.get(zombie.id);
     if (existing) {
-      zombie.attachReplayLog?.(existing);
+      zombie.attachReplayLog(existing);
       return existing;
     }
 
@@ -78,7 +74,7 @@ export class SimulationManager {
       actions: [],
     };
     this.replayLogs.set(zombie.id, log);
-    zombie.attachReplayLog?.(log);
+    zombie.attachReplayLog(log);
     return log;
   }
 
@@ -98,7 +94,7 @@ export class SimulationManager {
       this.replayLogs.set(zombie.id, log);
     }
 
-    zombie.attachReplayLog?.(log);
+    zombie.attachReplayLog(log);
   }
 
   recordZombieDeath(zombie) {
@@ -135,16 +131,10 @@ export class SimulationManager {
       this.rewindSpeed;
     this.accumulator = 0;
 
-    if (entityManager?.updateRender) {
-      entityManager.updateRender(1);
-    }
+    entityManager.updateRender(1);
   }
 
   updateManualRewind(deltaSeconds, entityManager) {
-    if (!entityManager || typeof entityManager.applySnapshot !== 'function') {
-      return;
-    }
-
     const earliest = this.snapshots[0]?.time ?? 0;
     const rewindStep = deltaSeconds * (this.rewindSpeed || 1);
     this.rewindTime = Math.max(earliest, this.rewindTime - rewindStep);
@@ -154,12 +144,10 @@ export class SimulationManager {
     const snapshot = this.getSnapshot(this.rewindTime);
     if (snapshot) {
       entityManager.applySnapshot(snapshot);
-      if (entityManager.updateRender) {
-        entityManager.updateRender(1);
-      }
+      entityManager.updateRender(1);
       if (snapshot.rngState) {
-        this.scene?.mapManager?.setRngState?.(snapshot.rngState);
-        this.scene.rng = this.scene?.mapManager?.rng ?? this.scene.rng;
+        this.scene.mapManager.setRngState(snapshot.rngState);
+        this.scene.rng = this.scene.mapManager.rng;
       }
     }
   }
@@ -174,14 +162,12 @@ export class SimulationManager {
     this.isPlaybackPaused = false;
 
     const snapshot = this.getSnapshot(this.rewindTime);
-    if (snapshot && entityManager?.applySnapshot) {
+    if (snapshot) {
       entityManager.applySnapshot(snapshot);
-      if (entityManager.updateRender) {
-        entityManager.updateRender(1);
-      }
+      entityManager.updateRender(1);
       if (snapshot.rngState) {
-        this.scene?.mapManager?.setRngState?.(snapshot.rngState);
-        this.scene.rng = this.scene?.mapManager?.rng ?? this.scene.rng;
+        this.scene.mapManager.setRngState(snapshot.rngState);
+        this.scene.rng = this.scene.mapManager.rng;
       }
     }
 
@@ -196,15 +182,11 @@ export class SimulationManager {
   }
 
   enterReplayMode(entityManager) {
-    if (!entityManager?.zombies) {
-      return;
-    }
-
     for (const zombie of entityManager.zombies) {
       this.attachReplayLog(zombie);
-      zombie.setControlMode?.('replay');
+      zombie.setControlMode('replay');
       const elapsed = this.simulationTime - (zombie.spawnTime ?? 0);
-      zombie.primeReplay?.(elapsed);
+      zombie.primeReplay(elapsed);
     }
   }
 
@@ -235,9 +217,7 @@ export class SimulationManager {
     }
 
     if (this.isPlaybackPaused) {
-      if (entityManager && typeof entityManager.updateRender === 'function') {
-        entityManager.updateRender(1);
-      }
+      entityManager.updateRender(1);
       return this.alpha;
     }
 
@@ -248,9 +228,7 @@ export class SimulationManager {
       this.currentTime = this.simulationTime;
       this.isReplayForward = false;
       this.isPlaybackPaused = true;
-      if (entityManager && typeof entityManager.updateRender === 'function') {
-        entityManager.updateRender(1);
-      }
+      entityManager.updateRender(1);
       return this.alpha;
     }
 
@@ -265,11 +243,9 @@ export class SimulationManager {
         this.simulationTime + this.fixedStepSeconds > this.replayEndTime
       ) {
         const snapshot = this.getSnapshot(this.replayEndTime);
-        if (snapshot && entityManager?.applySnapshot) {
+        if (snapshot) {
           entityManager.applySnapshot(snapshot);
-          if (entityManager.updateRender) {
-            entityManager.updateRender(1);
-          }
+          entityManager.updateRender(1);
         }
         this.simulationTime = this.replayEndTime;
         this.simulationStep = Math.round(this.simulationTime / this.fixedStepSeconds);
@@ -280,21 +256,13 @@ export class SimulationManager {
         break;
       }
 
-      if (entityManager && typeof entityManager.updateSim === 'function') {
-        entityManager.updateSim(this.fixedStepSeconds, inputHandler);
-      }
+      entityManager.updateSim(this.fixedStepSeconds, inputHandler);
 
-      if (this.scene?.matter?.world?.step) {
-        this.scene.matter.world.step(this.fixedStepSeconds * 1000);
-      }
+      this.scene.matter.world.step(this.fixedStepSeconds * 1000);
 
-      if (entityManager && typeof entityManager.syncFromPhysics === 'function') {
-        entityManager.syncFromPhysics();
-      }
+      entityManager.syncFromPhysics();
 
-      if (entityManager && typeof entityManager.postPhysicsUpdate === 'function') {
-        entityManager.postPhysicsUpdate(this.fixedStepSeconds);
-      }
+      entityManager.postPhysicsUpdate(this.fixedStepSeconds);
 
       this.simulationStep += 1;
       this.simulationTime = this.simulationStep * this.fixedStepSeconds;
@@ -324,9 +292,7 @@ export class SimulationManager {
       this.fixedStepSeconds > 0 ? this.accumulator / this.fixedStepSeconds : 1;
     this.alpha = Math.max(0, Math.min(1, rawAlpha));
 
-    if (entityManager && typeof entityManager.updateRender === 'function') {
-      entityManager.updateRender(this.alpha);
-    }
+    entityManager.updateRender(this.alpha);
 
     return this.alpha;
   }
@@ -365,16 +331,10 @@ export class SimulationManager {
     this.rewindCorpseId = options.corpseId ?? null;
     this.rewindReason = options.reason ?? null;
     this.isRewinding = true;
-    if (this.scene?.onRewindStart) {
-      this.scene.onRewindStart({ targetTime: this.rewindTargetTime, options });
-    }
+    this.scene.onRewindStart({ targetTime: this.rewindTargetTime, options });
   }
 
   updateRewind(deltaSeconds, entityManager) {
-    if (!entityManager || typeof entityManager.applySnapshot !== 'function') {
-      return;
-    }
-
     const rewindStep = deltaSeconds * (this.rewindSpeed || 1);
     this.rewindTime = Math.max(this.rewindTargetTime, this.rewindTime - rewindStep);
     this.currentTime = this.rewindTime;
@@ -383,12 +343,10 @@ export class SimulationManager {
     const snapshot = this.getSnapshot(this.rewindTime);
     if (snapshot) {
       entityManager.applySnapshot(snapshot);
-      if (entityManager.updateRender) {
-        entityManager.updateRender(1);
-      }
+      entityManager.updateRender(1);
       if (snapshot.rngState) {
-        this.scene?.mapManager?.setRngState?.(snapshot.rngState);
-        this.scene.rng = this.scene?.mapManager?.rng ?? this.scene.rng;
+        this.scene.mapManager.setRngState(snapshot.rngState);
+        this.scene.rng = this.scene.mapManager.rng;
       }
     }
 
@@ -399,14 +357,12 @@ export class SimulationManager {
 
   finishRewind(entityManager) {
     const snapshot = this.getSnapshot(this.rewindTargetTime);
-    if (snapshot && entityManager?.applySnapshot) {
+    if (snapshot) {
       entityManager.applySnapshot(snapshot);
-      if (entityManager.updateRender) {
-        entityManager.updateRender(1);
-      }
+      entityManager.updateRender(1);
       if (snapshot.rngState) {
-        this.scene?.mapManager?.setRngState?.(snapshot.rngState);
-        this.scene.rng = this.scene?.mapManager?.rng ?? this.scene.rng;
+        this.scene.mapManager.setRngState(snapshot.rngState);
+        this.scene.rng = this.scene.mapManager.rng;
       }
     }
 
@@ -419,13 +375,13 @@ export class SimulationManager {
     const rewindReason = this.rewindReason;
     let newPlayerZombie = null;
     let rewindCorpse = null;
-    if (this.rewindCorpseId && entityManager?.getCorpseById) {
+    if (this.rewindCorpseId) {
       const corpse = entityManager.getCorpseById(this.rewindCorpseId);
-      if (corpse && entityManager.reanimateCorpse) {
+      if (corpse) {
         rewindCorpse = corpse;
         newPlayerZombie = entityManager.reanimateCorpse(corpse);
         if (newPlayerZombie) {
-          newPlayerZombie.setControlMode?.('player');
+          newPlayerZombie.setControlMode('player');
           this.startZombieLog(newPlayerZombie);
         }
       }
@@ -433,14 +389,12 @@ export class SimulationManager {
 
     const shouldReplay = rewindReason === 'death' || this.rewindCorpseId != null;
 
-    if (entityManager?.zombies) {
-      for (const zombie of entityManager.zombies) {
-        this.attachReplayLog(zombie);
-        if (shouldReplay && zombie !== newPlayerZombie) {
-          zombie.setControlMode?.('replay');
-          const elapsed = this.simulationTime - (zombie.spawnTime ?? 0);
-          zombie.primeReplay?.(elapsed);
-        }
+    for (const zombie of entityManager.zombies) {
+      this.attachReplayLog(zombie);
+      if (shouldReplay && zombie !== newPlayerZombie) {
+        zombie.setControlMode('replay');
+        const elapsed = this.simulationTime - (zombie.spawnTime ?? 0);
+        zombie.primeReplay(elapsed);
       }
     }
 
@@ -448,19 +402,17 @@ export class SimulationManager {
       entityManager.playerZombie = newPlayerZombie;
       this.lastPlayerZombieAlive = newPlayerZombie.isAlive !== false;
     } else {
-      this.lastPlayerZombieAlive = entityManager?.playerZombie?.isAlive !== false;
+      this.lastPlayerZombieAlive = entityManager.playerZombie?.isAlive !== false;
     }
 
-    if (this.scene?.onRewindComplete) {
-      this.scene.onRewindComplete({ corpse: rewindCorpse, reason: rewindReason });
-    }
+    this.scene.onRewindComplete({ corpse: rewindCorpse, reason: rewindReason });
 
     this.rewindCorpseId = null;
     this.rewindReason = null;
   }
 
   maybeStartRewindFromDeath(entityManager) {
-    if (!entityManager || this.isRewinding || this.isManualRewinding || this.isReplayForward) {
+    if (this.isRewinding || this.isManualRewinding || this.isReplayForward) {
       return;
     }
 
@@ -473,7 +425,7 @@ export class SimulationManager {
     const isAlive = playerZombie.isAlive !== false;
 
     if (this.lastPlayerZombieAlive && !isAlive) {
-      const corpse = entityManager.getOldestUnreanimatedCorpse?.();
+      const corpse = entityManager.getOldestUnreanimatedCorpse();
       if (!corpse) {
         console.warn('SimulationManager: no corpse available for rewind.');
       } else {

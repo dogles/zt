@@ -368,10 +368,6 @@ export class MapManager {
   }
 
   createCollisionCategories() {
-    if (!this.scene?.matter?.world) {
-      return null;
-    }
-
     const world = this.scene.matter.world;
     return {
       building: world.nextCategory(),
@@ -382,10 +378,7 @@ export class MapManager {
   }
 
   getRngState() {
-    if (this.rng && typeof this.rng.state === 'function') {
-      return this.rng.state();
-    }
-    return null;
+    return this.rng ? this.rng.state() : null;
   }
 
   setRngState(state) {
@@ -840,15 +833,13 @@ export class MapManager {
     this.clearObstacleBodies();
     this.createObstacleBodies(mapData.buildings, DEFAULT_COLORS.building, {
       isBuilding: true,
-      category: this.collisionCategories?.building,
-      collidesWith: this.collisionCategories
-        ? [this.collisionCategories.actor, this.collisionCategories.bullet]
-        : undefined,
+      category: this.collisionCategories.building,
+      collidesWith: [this.collisionCategories.actor, this.collisionCategories.bullet],
     });
     this.createObstacleBodies(mapData.lowObstacles, DEFAULT_COLORS.obstacle, {
       isBuilding: false,
-      category: this.collisionCategories?.obstacle,
-      collidesWith: this.collisionCategories ? [this.collisionCategories.actor] : undefined,
+      category: this.collisionCategories.obstacle,
+      collidesWith: [this.collisionCategories.actor],
     });
 
     this.initializeFog();
@@ -866,10 +857,6 @@ export class MapManager {
   }
 
   createObstacleBodies(rects, color, options = {}) {
-    if (!this.scene || !this.scene.add || !this.scene.matter) {
-      return;
-    }
-
     const { isBuilding = false, category, collidesWith } = options;
 
     for (const rect of rects) {
@@ -968,10 +955,6 @@ export class MapManager {
   }
 
   initializeFog() {
-    if (!this.scene) {
-      return;
-    }
-
     const width = this.mapData?.mapWidth ?? CONSTANTS.WORLD_WIDTH;
     const height = this.mapData?.mapHeight ?? CONSTANTS.WORLD_HEIGHT;
 

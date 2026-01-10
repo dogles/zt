@@ -33,13 +33,7 @@ export class Corpse extends Entity {
     }
 
     this.humanType = humanType;
-    const simTime = scene?.simulationManager?.simulationTime;
-    if (typeof simTime === 'number' && Number.isFinite(simTime)) {
-      this.createdAt = simTime;
-    } else {
-      const nowMs = scene?.time?.now ?? Date.now();
-      this.createdAt = nowMs / 1000;
-    }
+    this.createdAt = scene.simulationManager.simulationTime;
     this.hasBeenReanimated = false;
   }
 
@@ -78,7 +72,7 @@ export class Corpse extends Entity {
     this.createdAt = state.createdAt ?? this.createdAt;
     this.hasBeenReanimated = Boolean(state.hasBeenReanimated);
 
-    if (this.bodySprite?.setPosition) {
+    if (this.bodySprite) {
       this.bodySprite.setPosition(this.x, this.y);
     }
 

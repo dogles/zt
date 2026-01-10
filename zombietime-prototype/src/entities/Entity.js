@@ -26,40 +26,32 @@ export class Entity {
 
     Entity.ensurePlaceholderTexture(scene, textureKey, width, height, color);
     this.bodySprite = null;
-    if (useMatter && scene.matter) {
+    if (useMatter) {
       this.bodySprite = scene.matter.add.sprite(x, y, textureKey);
-      if (bodyOptions.isStatic && this.bodySprite.setStatic) {
+      if (bodyOptions.isStatic) {
         this.bodySprite.setStatic(true);
       }
-      if (bodyOptions.isSensor && this.bodySprite.setSensor) {
+      if (bodyOptions.isSensor) {
         this.bodySprite.setSensor(true);
       }
       if (bodyOptions.shape === 'circle' && typeof bodyOptions.radius === 'number') {
-        if (this.bodySprite.setCircle) {
-          this.bodySprite.setCircle(bodyOptions.radius);
-        }
+        this.bodySprite.setCircle(bodyOptions.radius);
       }
-      if (this.bodySprite.setIgnoreGravity) {
-        this.bodySprite.setIgnoreGravity(true);
-      }
-      if (this.bodySprite.setFixedRotation) {
-        this.bodySprite.setFixedRotation();
-      }
-      if (typeof bodyOptions.frictionAir === 'number' && this.bodySprite.setFrictionAir) {
+      this.bodySprite.setIgnoreGravity(true);
+      this.bodySprite.setFixedRotation();
+      if (typeof bodyOptions.frictionAir === 'number') {
         this.bodySprite.setFrictionAir(bodyOptions.frictionAir);
       }
       if (bodyOptions.label && this.bodySprite.body) {
         this.bodySprite.body.label = bodyOptions.label;
       }
-      if (bodyOptions.collisionCategory && this.bodySprite.setCollisionCategory) {
+      if (bodyOptions.collisionCategory) {
         this.bodySprite.setCollisionCategory(bodyOptions.collisionCategory);
       }
-      if (bodyOptions.collidesWith && this.bodySprite.setCollidesWith) {
+      if (bodyOptions.collidesWith) {
         this.bodySprite.setCollidesWith(bodyOptions.collidesWith);
       }
-      if (this.bodySprite.setVisible) {
-        this.bodySprite.setVisible(false);
-      }
+      this.bodySprite.setVisible(false);
       this.bodySprite.setOrigin(0.5, 0.5);
     }
 
@@ -127,13 +119,13 @@ export class Entity {
   }
 
   applyMovement(deltaX, deltaY, deltaTime, radius) {
-    const mapManager = this.scene?.mapManager;
+    const mapManager = this.scene.mapManager;
     let nextX = this.x + deltaX;
     let nextY = this.y + deltaY;
     let resolvedDeltaX = deltaX;
     let resolvedDeltaY = deltaY;
 
-    if (mapManager && typeof mapManager.resolveMovement === 'function' && typeof radius === 'number') {
+    if (typeof radius === 'number') {
       const result = mapManager.resolveMovement(this.x, this.y, deltaX, deltaY, radius);
       nextX = result.x;
       nextY = result.y;
