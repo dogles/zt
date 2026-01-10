@@ -22,6 +22,9 @@ const HUMAN_TEXTURE_KEYS = {
     idle: 'civ-idle',
     flee: 'civ-flee',
   },
+  swat: {
+    idle: 'ranger-idle',
+  },
 };
 const DEFAULT_HUMAN_TEXTURE_KEY = 'cop-idle';
 
