@@ -51,7 +51,7 @@ Store snapshots every SNAPSHOT_INTERVAL (suggest: every N steps, e.g. 3 steps fo
   rngState: object,
   zombies: [
     {
-      id, x, y, rotation, health,
+      id, x, y, rotation, velocityX, velocityY, currentSpeed, runPhase, runCooldownTimer, lastRunInput, health,
       isDead, isBiting, biteTimer,
       biteTargetId,
       spawnTime,
@@ -107,7 +107,8 @@ Record player intent, not per-tick positions:
 }
 ```
 
-- Only append when input changes (angle delta > threshold or run toggle).
+- Only append when input changes (angle delta > threshold or run input press/release).
+- `isRunning` represents the run input state; run bursts are derived from input + cooldown rules and end when deceleration completes.
 - Optional `biteStart` entries are used to detect replay invalidation when a target is missing.
 
 ## Snapshot Recording and Pruning

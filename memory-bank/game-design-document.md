@@ -41,7 +41,7 @@ The player's goal is to infect all HUMANs on the map. If HUMANS are still on the
 * A ZOMBIE always moves forward, unless blocked by an obstacle.
 * While controlled by the player, a ZOMBIE will rotate its heading toward the mouse cursor's location, at a fixed degrees/second rate.
 * ZOMBIES are movement obstacles to each other.
-* While the mouse button is pressed, the player-controlled ZOMBIE will RUN. While running, the ZOMBIEs rate of rotation is decreased.
+* A mouse button press triggers a RUN burst: the ZOMBIE accelerates to run speed, rotates more slowly during the burst, then immediately decelerates back to normal speed. Burst duration is derived from the acceleration/deceleration rates, with a brief cooldown (~2s) between activations.
 * When a ZOMBIE collides with a HUMAN, it will BITE.
 	* The BITE sequence takes a moment of time (~0.5 seconds) to complete.
 	* The ZOMBIE is immobile and cannot take any other actions while the BITE is performed.

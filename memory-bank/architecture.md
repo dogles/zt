@@ -34,7 +34,7 @@ zombietime-prototype/
 
 ## Recent Implementation Notes (Steps 6-14)
 - `src/entities/Entity.js`: Base entity builds placeholder textures and supports Matter circle bodies with collision filters; can sync positions from physics bodies for authoritative movement.
-- `src/entities/Zombie.js`: Player zombie movement uses forward motion, mouse-driven rotation, and a run speed multiplier while the mouse is held; movement now comes from Matter bodies, while sprite facing is driven by frame selection (no sprite rotation).
+- `src/entities/Zombie.js`: Player zombie movement uses forward motion, mouse-driven rotation, and a run burst that accelerates to max then immediately decelerates back to walk speed, with cooldown; movement now comes from Matter bodies, while sprite facing is driven by frame selection (no sprite rotation).
 - `src/entities/Human.js`: NPCs implement patrol movement, flee/combat AI by type, bite tracking, and weapon handling (melee/ranged). Humans now move via Matter bodies and stop while reloading or being bitten.
 - `src/entities/Corpse.js`: Corpse entity extends Entity with static Matter sensor bodies and tracks `createdAt`/`humanType` for reanimation ordering.
 - `src/managers/InputHandler.js`: Tracks mouse world position via the camera, button state, and keyboard state; exposes `getMouseAngle` and `isRunning`, with throttled input logging.
@@ -42,7 +42,7 @@ zombietime-prototype/
 - `src/managers/EntityManager.js`: Stores zombies, humans, corpses, and bullets; assigns the first zombie as `playerZombie`, updates entities each frame, and handles bite/bullet collision checks.
 - `src/scenes/GameScene.js`: Uses WORLD_WIDTH/WORLD_HEIGHT for bounds, creates a repeating floor tile for visual movement, initializes managers, spawns a player zombie plus sample humans, and includes a debug key to kill a human for corpse validation.
 - `src/scenes/GameScene.js`: Preloads zombie/cop spritesheets and the cop corpse sprite for frame-based rendering.
-- `src/constants.js`: Adds bite and combat tuning (bite range, bullet/melee damage) alongside world sizing and run speed tuning.
+- `src/constants.js`: Adds bite and combat tuning (bite range, bullet/melee damage) alongside world sizing and run speed/accel/decel/cooldown tuning.
 - `src/constants.js`: Defines `ZOMBIE_SPRITE_SIZE` and `HUMAN_SPRITE_SIZE` for consistent in-world sprite sizing.
 - `src/managers/SimulationManager.js`: Drives fixed-step simulation ticks with an accumulator and renders via interpolation.
 - `src/managers/EntityManager.js`: Splits entity updates into simulation and render phases; syncs Matter bodies before render.
@@ -147,7 +147,7 @@ zombietime-prototype/
 
 **Interaction with Other Classes**:
 - EntityManager: Zombie registered when created, updates called each frame
-- InputHandler: Receives mouse position/angle and running state
+- InputHandler: Receives mouse position/angle and run input state
 - SimulationManager: Records actions in snapshots, replays during rewind
 - Human: Collides with zombie to initiate bite
 
@@ -387,31 +387,30 @@ zombietime-prototype/
 - Track mouse button press/release
 - Track keyboard state
 - Calculate angle from entity to mouse
-- Provide running/walking state to Zombie
+- Provide run input state to Zombie
 - Detect special debug keys
 
 **Key State**:
 - `mouseX, mouseY` - Current mouse position in world space
-- `isMouseDown` - Left button pressed state
+- `isMouseDown` - Left button pressed state (run input)
 - `keys{}` - Keyboard state map (tracks multiple keys)
-- `runningState` - true if mouse button held (Step 8)
 
 **Key Methods** (with implementation steps):
 - `update()` - Poll input devices (Step 6)
 - `getMouseAngle(x, y)` - Calculate angle from position to mouse (Step 6)
-- `isRunning()` - Return true if mouse button pressed (Step 8)
+- `isRunning()` - Return true if mouse button pressed (run input)
 - `getMousePos()` - Return current mouse coordinates
 
 **Input Mapping**:
 - **Mouse Position**: Zombie rotation toward mouse
-- **Left Mouse Button**: Running/sprinting (reduces rotation speed)
+- **Left Mouse Button**: Trigger run burst (auto duration from accel/decel + cooldown, reduced rotation while running)
 - **Keyboard**: Future for abilities/debug features
 
 **When Modified**: Update when changing input scheme or adding new input types
 
 **Interaction with Other Classes**:
 - GameScene: Created and updated each frame
-- Zombie: Receives mouse angle and running state
+- Zombie: Receives mouse angle and run input state
 
 ---
 
@@ -701,15 +700,15 @@ Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded 
 **Purpose**: Capture and manage player input
 **Key State**:
 - `mouseX, mouseY` - Current mouse position
-- `isMouseDown` - Left button pressed state
+- `isMouseDown` - Left button pressed state (run input)
 - `keys{}` - Keyboard state map
 
 **Key Methods** (implemented):
 - `update()` - Poll input devices (Step 6)
 - `getMouseAngle(x, y)` - Calculate angle from position to mouse (Step 6)
-- `isRunning()` - Return true if mouse button pressed (Step 8)
+- `isRunning()` - Return true if mouse button pressed (run input)
 
-**Implementation**: Step 6 adds mouse position tracking, Step 8 adds running state.
+**Implementation**: Step 6 adds mouse position tracking, Step 8 adds run input tracking.
 
 #### SimulationManager.js
 **Purpose**: Drive fixed-step simulation ticks, snapshot cadence, and time rewinding

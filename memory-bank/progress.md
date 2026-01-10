@@ -242,8 +242,8 @@ Fully implemented [src/scenes/GameScene.js](src/scenes/GameScene.js) with comple
 
 #### What Was Done
 - Zombie now extends Entity and moves forward each frame at ZOMBIE_SPEED.
-- Rotation turns toward mouse at ZOMBIE_ROTATION_SPEED with reduced turning while running.
-- Added run speed multiplier while mouse button is held.
+- Rotation turns toward mouse at ZOMBIE_ROTATION_SPEED with reduced turning during run bursts.
+- Added run bursts that accelerate to max speed then decelerate back to walk speed, with cooldown triggered by mouse press.
 - Health decay applied each update until death (die remains stub for Step 12).
 - EntityManager now updates zombies each frame and tracks the player zombie.
 - GameScene now initializes InputHandler and EntityManager, spawns the first zombie, and follows it with the camera.
@@ -251,7 +251,7 @@ Fully implemented [src/scenes/GameScene.js](src/scenes/GameScene.js) with comple
 
   #### Validation Results
   - Confirmed zombie moves forward and rotates toward mouse.
-  - Confirmed run speed and rotation changes while mouse button held.
+  - Confirmed run acceleration/deceleration timing and cooldown behavior on mouse press.
   - Confirmed camera follow is visible with the floor tile.
   
   ---
@@ -298,6 +298,8 @@ Fully implemented [src/scenes/GameScene.js](src/scenes/GameScene.js) with comple
 - Added zombie bite state tracking (timer, target) and immobilization during bites.
 - Human bite handling now supports multiple zombies biting the same human; each new bite resets all bite timers.
 - Zombie bite completion restores zombie health and resolves human death when all bites complete.
+- Bite initiation now requires being within a run burst (and above `ZOMBIE_SPEED`), with a red tint while above that threshold for feedback.
+- Zombies stay tinted red while actively biting, and humans tint red while being bitten for clarity.
 
 #### Validation Results
 - Verified zombies stop moving while biting and health restores after bite completion.
@@ -391,7 +393,7 @@ powershell -ExecutionPolicy Bypass -File zombietime-prototype/scripts/build-zomb
   - Matter.js physics engine ready for entity interactions
   - Foundation ready for Steps 6-10 (entity system and basic mechanics)
   - Input handling and base entity system implemented (Steps 6-7)
-  - Player zombie movement, running, and camera follow implemented (Step 8)
+  - Player zombie movement, run bursts, and camera follow implemented (Step 8)
   - Basic human patrol AI and overlap logging implemented (Step 9)
   - Corpse entity creation on human death implemented (Step 10)
   - All code well-documented for future developers

@@ -36,6 +36,10 @@ export class Zombie extends Entity {
 
     this.velocityX = 0;
     this.velocityY = 0;
+    this.currentSpeed = CONSTANTS.ZOMBIE_SPEED;
+    this.runPhase = 'idle';
+    this.runCooldownTimer = 0;
+    this.lastRunInput = false;
     this.health = CONSTANTS.ZOMBIE_HEALTH_MAX;
     this.isAlive = true;
     this.isBiting = false;
@@ -57,6 +61,75 @@ export class Zombie extends Entity {
     this.pendingReplayBites = [];
   }
 
+  moveToward(current, target, maxDelta) {
+    if (current < target) {
+      return Math.min(target, current + maxDelta);
+    }
+    if (current > target) {
+      return Math.max(target, current - maxDelta);
+    }
+    return current;
+  }
+
+  updateRunState(deltaTime, runInput) {
+    const runRequested = runInput && !this.lastRunInput;
+    this.lastRunInput = runInput;
+
+    const baseSpeed = CONSTANTS.ZOMBIE_SPEED;
+    const runSpeed = baseSpeed * CONSTANTS.ZOMBIE_RUN_SPEED_MULTIPLIER;
+
+    if (this.runCooldownTimer > 0) {
+      this.runCooldownTimer = Math.max(0, this.runCooldownTimer - deltaTime);
+    }
+
+    if (this.runPhase === 'idle' && runRequested && this.runCooldownTimer <= 0) {
+      this.runPhase = 'accelerating';
+    }
+
+    if (this.runPhase === 'accelerating') {
+      this.currentSpeed = this.moveToward(
+        this.currentSpeed,
+        runSpeed,
+        CONSTANTS.ZOMBIE_RUN_ACCELERATION * deltaTime
+      );
+      if (this.currentSpeed >= runSpeed) {
+        this.currentSpeed = runSpeed;
+        this.runPhase = 'decelerating';
+      }
+    } else if (this.runPhase === 'decelerating') {
+      this.currentSpeed = this.moveToward(
+        this.currentSpeed,
+        baseSpeed,
+        CONSTANTS.ZOMBIE_RUN_DECELERATION * deltaTime
+      );
+      if (this.currentSpeed <= baseSpeed) {
+        this.currentSpeed = baseSpeed;
+        this.runPhase = 'idle';
+        this.runCooldownTimer = CONSTANTS.ZOMBIE_RUN_COOLDOWN;
+      }
+    } else {
+      this.currentSpeed = this.moveToward(
+        this.currentSpeed,
+        baseSpeed,
+        CONSTANTS.ZOMBIE_RUN_DECELERATION * deltaTime
+      );
+    }
+
+    return this.runPhase !== 'idle';
+  }
+
+  updateSpeedTint() {
+    if (!this.sprite || !this.sprite.setTint || !this.isAlive) {
+      return;
+    }
+
+    if (this.isBiting || this.currentSpeed > CONSTANTS.ZOMBIE_SPEED) {
+      this.sprite.setTint(0xff4d4d);
+    } else if (this.sprite.clearTint) {
+      this.sprite.clearTint();
+    }
+  }
+
   updateSim(deltaTime, inputs) {
     if (!this.isAlive) {
       return;
@@ -66,6 +139,7 @@ export class Zombie extends Entity {
     const usesPhysics = this.usesPhysics && this.bodySprite.body;
 
     if (this.isBiting) {
+      this.updateRunState(deltaTime, false);
       this.biteTimer = Math.max(0, this.biteTimer - deltaTime);
       this.velocityX = 0;
       this.velocityY = 0;
@@ -95,43 +169,51 @@ export class Zombie extends Entity {
       }
 
       this.updateSpriteFacing();
+      this.updateSpeedTint();
       return;
     }
 
     if (this.controlMode === 'ai') {
+      this.updateRunState(deltaTime, false);
       this.stopMovement();
       this.updateSpriteFacing();
+      this.updateSpeedTint();
       return;
     }
 
     let targetAngle = this.rotation;
-    let isRunning = false;
+    let runInput = false;
     const simTime = this.scene.simulationManager.simulationTime;
     const elapsed = simTime - this.spawnTime;
 
     if (this.controlMode === 'replay') {
       if (typeof this.deathTime === 'number' && elapsed >= this.deathTime) {
+        this.updateRunState(deltaTime, false);
         this.setControlMode('ai');
         this.stopMovement();
         this.updateSpriteFacing();
+        this.updateSpeedTint();
         return;
       }
 
       const replayInput = this.processReplayActions(elapsed);
       if (replayInput) {
         targetAngle = replayInput.angle;
-        isRunning = replayInput.isRunning;
+        runInput = replayInput.isRunning;
       } else {
+        this.updateRunState(deltaTime, false);
         this.stopMovement();
         this.updateSpriteFacing();
+        this.updateSpeedTint();
         return;
       }
     } else if (inputs) {
       targetAngle = inputs.getMouseAngle(this.x, this.y);
-      isRunning = inputs.isRunning();
-      this.recordInputAction(elapsed, targetAngle, isRunning);
+      runInput = inputs.isRunning();
+      this.recordInputAction(elapsed, targetAngle, runInput);
     }
 
+    const isRunning = this.updateRunState(deltaTime, runInput);
     const baseRotationSpeed = (CONSTANTS.ZOMBIE_ROTATION_SPEED * Math.PI) / 180;
     const rotationSpeed = isRunning
       ? baseRotationSpeed * CONSTANTS.ZOMBIE_RUNNING_ROTATION_REDUCTION
@@ -150,8 +232,7 @@ export class Zombie extends Entity {
 
     this.rotation = Math.atan2(Math.sin(this.rotation), Math.cos(this.rotation));
 
-    const speedMultiplier = isRunning ? CONSTANTS.ZOMBIE_RUN_SPEED_MULTIPLIER : 1;
-    const speed = CONSTANTS.ZOMBIE_SPEED * speedMultiplier;
+    const speed = this.currentSpeed;
     this.velocityX = Math.cos(this.rotation) * speed;
     this.velocityY = Math.sin(this.rotation) * speed;
 
@@ -183,10 +264,19 @@ export class Zombie extends Entity {
     }
 
     this.updateSpriteFacing();
+    this.updateSpeedTint();
   }
 
   bite(human) {
     if (!this.isAlive || this.isBiting || !human || !human.isAlive) {
+      return;
+    }
+
+    if (this.runPhase === 'idle') {
+      return;
+    }
+
+    if (this.currentSpeed <= CONSTANTS.ZOMBIE_SPEED) {
       return;
     }
 
@@ -578,6 +668,7 @@ export class Zombie extends Entity {
       rotation: this.rotation,
       velocityX: this.velocityX,
       velocityY: this.velocityY,
+      currentSpeed: this.currentSpeed,
       health: this.health,
       isAlive: this.isAlive,
       isBiting: this.isBiting,
@@ -586,6 +677,9 @@ export class Zombie extends Entity {
       controlMode: this.controlMode,
       spawnTime: this.spawnTime,
       deathTime: this.deathTime,
+      runPhase: this.runPhase,
+      runCooldownTimer: this.runCooldownTimer,
+      lastRunInput: this.lastRunInput,
     };
   }
 
@@ -595,6 +689,7 @@ export class Zombie extends Entity {
     this.rotation = state.rotation ?? this.rotation;
     this.velocityX = state.velocityX ?? 0;
     this.velocityY = state.velocityY ?? 0;
+    this.currentSpeed = state.currentSpeed ?? CONSTANTS.ZOMBIE_SPEED;
     this.health = state.health ?? this.health;
     this.isAlive = state.isAlive !== false;
     this.isBiting = Boolean(state.isBiting);
@@ -603,6 +698,11 @@ export class Zombie extends Entity {
     this.controlMode = state.controlMode ?? this.controlMode;
     this.spawnTime = state.spawnTime ?? this.spawnTime;
     this.deathTime = state.deathTime ?? this.deathTime;
+    this.runPhase =
+      state.runPhase ??
+      (this.currentSpeed > CONSTANTS.ZOMBIE_SPEED ? 'decelerating' : 'idle');
+    this.runCooldownTimer = state.runCooldownTimer ?? 0;
+    this.lastRunInput = Boolean(state.lastRunInput);
     this.replayIndex = 0;
     this.lastReplayElapsed = -Infinity;
     this.lastInputAction = null;
@@ -631,6 +731,7 @@ export class Zombie extends Entity {
     }
 
     this.updateSpriteFacing();
+    this.updateSpeedTint();
   }
 
   resolveSnapshotReferences(entityLookup) {

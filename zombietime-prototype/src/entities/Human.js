@@ -202,6 +202,18 @@ export class Human extends Entity {
     this.weapon = this.createWeapon(type);
   }
 
+  updateBiteTint() {
+    if (!this.sprite || !this.sprite.setTint || !this.isAlive) {
+      return;
+    }
+
+    if (this.bitingZombies.size > 0) {
+      this.sprite.setTint(0xff4d4d);
+    } else if (this.sprite.clearTint) {
+      this.sprite.clearTint();
+    }
+  }
+
   updateSim(deltaTime, zombies) {
     if (!this.isAlive) {
       return;
@@ -224,6 +236,7 @@ export class Human extends Entity {
         this.bodySprite.setVelocity(0, 0);
       }
       this.updateSpriteFacing();
+      this.updateBiteTint();
       return;
     }
 
@@ -234,6 +247,7 @@ export class Human extends Entity {
         this.bodySprite.setVelocity(0, 0);
       }
       this.updateSpriteFacing();
+      this.updateBiteTint();
       return;
     }
 
@@ -284,6 +298,7 @@ export class Human extends Entity {
     }
 
     this.updateSpriteFacing();
+    this.updateBiteTint();
   }
 
   updateSpriteFacing() {
@@ -729,6 +744,7 @@ export class Human extends Entity {
     this.pendingBitingZombieIds = Array.isArray(state.bitingZombieIds)
       ? state.bitingZombieIds
       : [];
+    this.bitingZombies.clear();
 
     if (this.weapon) {
       this.weapon.applyState(state.weaponState);
@@ -751,6 +767,7 @@ export class Human extends Entity {
       this.destroy();
     } else {
       this.updateSpriteFacing();
+      this.updateBiteTint();
     }
   }
 
@@ -767,6 +784,7 @@ export class Human extends Entity {
       }
     }
     this.pendingBitingZombieIds = [];
+    this.updateBiteTint();
   }
 }
 

@@ -156,51 +156,12 @@ During rewinds, replay previous zombie actions deterministically. Switch to AI w
 
 **Note**: AI takeover after replay ends is deferred; zombies will remain stationary once their replay data ends until AI behavior is implemented later.
 
-## Phase 7: Advanced Features
+## Remaining TODOs
 
-### Step 23: Add Weapon Variety
-Implement all weapon types (Molotov, Shotgun, Rifle) with specific behaviors and effects.
-
-**Validation Test**: Spawn each human type and verify unique weapon mechanics (e.g., Molotov fire area, shotgun spread).
-
-### Step 24: Implement Fire Effects
-Add fire entities that damage units and destroy corpses. Include particle effects.
-
-**Validation Test**: Trigger fire (via Molotov) and verify it kills nearby units and prevents corpse reanimation.
-
-### Step 25: Add UI Overlay
-Implement health display, game state indicators, and win/loss conditions.
-
-**Validation Test**: Run the game and verify UI updates correctly (e.g., health bar decreases, win message on all humans infected).
-
-### Step 26: Optimize Performance
-Add object pooling for bullets/particles. Leverage Matter.js spatial partitioning for collision detection.
-
-**Validation Test**: Run with many entities (>50) and verify 60 FPS maintained. Profile and confirm no performance degradation.
-
-## Phase 8: Testing and Polish
-
-### Step 27: Implement Deterministic Testing
-Add seeded RNG and test replay consistency across multiple runs.
-
-**Validation Test**: Run the same scenario multiple times with fixed seed and verify identical outcomes.
-
-### Step 28: Add Debug Features
-Implement collision bounds visualization and state logging for development.
-
-**Validation Test**: Enable debug mode and verify collision shapes and entity states display correctly.
-
-### Step 29: Final Integration Test
-Play through a complete game loop: infect humans, die, rewind, reanimate, build horde, win.
-
-**Validation Test**: Successfully complete a full game session without crashes or logic errors. Confirm all mechanics interact correctly.
-
-### Step 30: Documentation Update
-Update `AGENTS.md` with any new patterns discovered during implementation.
-
-**Validation Test**: Review the instructions file and verify it accurately reflects the implemented codebase.
-
-### Step 31: Deployment Preparation
-Configure for static hosting and test build process.
-
-**Validation Test**: Build the project and deploy to a static host. Verify the game runs correctly in production environment.
+* Implement all weapon types (Molotov, Shotgun, Rifle) with specific behaviors and effects.
+* Add fire entities that damage units and destroy corpses. Include particle effects.
+* Implement health display, game state indicators, and win/loss conditions.
+* Add object pooling for bullets/particles. Leverage Matter.js spatial partitioning for collision detection.
+* Test replay consistency across multiple runs.
+* Configure for static hosting and test build process.
+* Build the project and deploy to a static host. Verify the game runs correctly in production environment.

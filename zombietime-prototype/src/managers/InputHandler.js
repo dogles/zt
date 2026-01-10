@@ -13,8 +13,6 @@ export class InputHandler {
     this.lastMouseX = null;
     this.lastMouseY = null;
     this.lastIsMouseDown = null;
-    this.lastLogTime = 0;
-    this.logThrottleMs = 200;
 
     if (this.scene.input && this.scene.input.keyboard) {
       this.scene.input.keyboard.on('keydown', (event) => {
@@ -42,15 +40,6 @@ export class InputHandler {
       Math.abs(this.mouseY - this.lastMouseY) > 1;
     const buttonChanged = this.lastIsMouseDown === null || this.isMouseDown !== this.lastIsMouseDown;
     const now = this.scene.time.now;
-
-    if ((positionChanged || buttonChanged) && now - this.lastLogTime >= this.logThrottleMs) {
-      console.log('Input update:', {
-        mouseX: Math.round(this.mouseX),
-        mouseY: Math.round(this.mouseY),
-        isMouseDown: this.isMouseDown,
-      });
-      this.lastLogTime = now;
-    }
 
     this.lastMouseX = this.mouseX;
     this.lastMouseY = this.mouseY;

@@ -37,7 +37,7 @@ Game Scene (Phaser)
 ├── Simulation Manager (handles time rewinding/deterministic replay)
 ├── Entity Manager (zombies, humans, corpses)
 ├── Map Manager (procedural generation, fog-of-war)
-├── Input Handler (mouse rotation, running)
+├── Input Handler (mouse rotation, run input)
 └── UI Overlay (health, game state)
 ```
 

@@ -28,8 +28,11 @@ export const CONSTANTS = {
   // Zombie mechanics
   ZOMBIE_SPEED: 256, // pixels/second
   ZOMBIE_RUN_SPEED_MULTIPLIER: 2.0,
+  ZOMBIE_RUN_COOLDOWN: 0.5, // seconds between run actions
+  ZOMBIE_RUN_ACCELERATION: 1500, // pixels/second^2 toward run speed
+  ZOMBIE_RUN_DECELERATION: 1000, // pixels/second^2 toward walk speed
   ZOMBIE_ROTATION_SPEED: 360, // degrees/second
-  ZOMBIE_RUNNING_ROTATION_REDUCTION: 0.2, // rotation speed multiplier when running
+  ZOMBIE_RUNNING_ROTATION_REDUCTION: 0.2, // rotation speed multiplier during run bursts
   ZOMBIE_HEALTH_MAX: 100,
   ZOMBIE_HEALTH_DECAY: 1, // per second
   ZOMBIE_HEALTH_DECAY_DISABLED_DURING_BITE: true,
