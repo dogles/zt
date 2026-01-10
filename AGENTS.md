@@ -68,3 +68,7 @@
 ## When changing code
 - Update `memory-bank/progress.md` with new steps or major mechanics.
 - Keep `memory-bank/architecture.md` and technical plans aligned if you change core systems.
+
+## Tooling
+- Avoid patch-application workflows (apply_patch) because VS Code Codex shows approval prompts every time; prefer direct file edits via shell commands.
+
