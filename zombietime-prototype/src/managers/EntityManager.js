@@ -78,6 +78,10 @@ export class EntityManager {
     this.capturePreviousState();
     this.sortEntitiesById();
 
+    if (this.scene.mapManager) {
+      this.scene.mapManager.updateHumanDistanceGrid(this.humans);
+    }
+
     const isDetached = Boolean(this.scene.isDetached);
     for (const zombie of this.zombies) {
       const inputSource = zombie === this.playerZombie && !isDetached ? inputs : null;

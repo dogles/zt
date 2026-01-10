@@ -173,20 +173,18 @@ export class Zombie extends Entity {
       return;
     }
 
-    if (this.controlMode === 'ai') {
-      this.updateRunState(deltaTime, false);
-      this.stopMovement();
-      this.updateSpriteFacing();
-      this.updateSpeedTint();
-      return;
-    }
-
     let targetAngle = this.rotation;
     let runInput = false;
     const simTime = this.scene.simulationManager.simulationTime;
     const elapsed = simTime - this.spawnTime;
 
-    if (this.controlMode === 'replay') {
+    if (this.controlMode === 'ai') {
+      const aiControl = this.getAiControl();
+      if (aiControl) {
+        targetAngle = aiControl.targetAngle;
+        runInput = aiControl.runInput;
+      }
+    } else if (this.controlMode === 'replay') {
       if (typeof this.deathTime === 'number' && elapsed >= this.deathTime) {
         this.updateRunState(deltaTime, false);
         this.setControlMode('ai');
@@ -658,6 +656,139 @@ export class Zombie extends Entity {
     this.replayInvalidated = true;
     this.setControlMode('ai');
     this.stopMovement();
+  }
+
+  findNearestHuman(humans) {
+    if (!Array.isArray(humans)) {
+      return null;
+    }
+
+    let nearest = null;
+    let nearestDistanceSq = Infinity;
+    let nearestDx = 0;
+    let nearestDy = 0;
+
+    for (const human of humans) {
+      if (!human || !human.isAlive) {
+        continue;
+      }
+
+      const dx = human.x - this.x;
+      const dy = human.y - this.y;
+      const distanceSq = dx * dx + dy * dy;
+
+      if (distanceSq < nearestDistanceSq) {
+        nearest = human;
+        nearestDistanceSq = distanceSq;
+        nearestDx = dx;
+        nearestDy = dy;
+      }
+    }
+
+    if (!nearest) {
+      return null;
+    }
+
+    return {
+      human: nearest,
+      distanceSq: nearestDistanceSq,
+      dx: nearestDx,
+      dy: nearestDy,
+    };
+  }
+
+  getAiControl() {
+    const entityManager = this.scene.entityManager;
+    const mapManager = this.scene.mapManager;
+    const nearest = this.findNearestHuman(entityManager?.humans);
+    const runRange = CONSTANTS.ZOMBIE_AI_RUN_TRIGGER_RANGE ?? 0;
+    let runInput = false;
+
+    if (nearest && runRange > 0 && nearest.distanceSq <= runRange * runRange) {
+      runInput = this.runPhase === 'idle' && this.runCooldownTimer <= 0;
+    }
+
+    if (
+      nearest &&
+      !mapManager.isBlocked(this.x, this.y, nearest.human.x, nearest.human.y)
+    ) {
+      return {
+        targetAngle: Math.atan2(nearest.dy, nearest.dx),
+        runInput,
+      };
+    }
+
+    const gridAngle = this.getAiGridTargetAngle();
+    if (typeof gridAngle === 'number') {
+      return { targetAngle: gridAngle, runInput };
+    }
+
+    if (nearest) {
+      return {
+        targetAngle: Math.atan2(nearest.dy, nearest.dx),
+        runInput,
+      };
+    }
+
+    return { targetAngle: this.rotation, runInput };
+  }
+
+  getAiGridTargetAngle() {
+    const mapManager = this.scene.mapManager;
+    const navGrid = mapManager?.getNavigationGrid?.();
+    const distanceGrid = mapManager?.getHumanDistanceGrid?.();
+    if (!mapManager || !navGrid || !distanceGrid) {
+      return null;
+    }
+
+    const cell = mapManager.getNavCell(this.x, this.y);
+    if (!cell) {
+      return null;
+    }
+
+    const { row, col } = cell;
+    if (!navGrid.grid?.[row]?.[col]) {
+      return null;
+    }
+
+    const currentDistance = distanceGrid[row][col];
+    let bestRow = null;
+    let bestCol = null;
+    let bestDistance = currentDistance;
+
+    const neighbors = [
+      [row - 1, col],
+      [row + 1, col],
+      [row, col - 1],
+      [row, col + 1],
+    ];
+
+    for (const [nr, nc] of neighbors) {
+      if (nr < 0 || nc < 0 || nr >= navGrid.rows || nc >= navGrid.cols) {
+        continue;
+      }
+      if (!navGrid.grid[nr][nc]) {
+        continue;
+      }
+
+      const distance = distanceGrid[nr][nc];
+      if (distance < 0 || currentDistance < 0 || distance >= bestDistance) {
+        continue;
+      }
+
+      bestDistance = distance;
+      bestRow = nr;
+      bestCol = nc;
+    }
+
+    if (bestRow != null && bestCol != null) {
+      const cellSize = navGrid.cellSize;
+      const targetX = (bestCol + 0.5) * cellSize;
+      const targetY = (bestRow + 0.5) * cellSize;
+      return Math.atan2(targetY - this.y, targetX - this.x);
+    }
+
+    return mapManager.getCellFallbackAngle(row, col);
   }
 
   serialize() {

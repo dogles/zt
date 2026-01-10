@@ -9,10 +9,13 @@ export class InputHandler {
     this.mouseX = 0;
     this.mouseY = 0;
     this.isMouseDown = false;
+    this.isRightMouseDown = false;
+    this.rightClickPending = false;
     this.keys = {};
     this.lastMouseX = null;
     this.lastMouseY = null;
     this.lastIsMouseDown = null;
+    this.lastIsRightMouseDown = null;
 
     if (this.scene.input && this.scene.input.keyboard) {
       this.scene.input.keyboard.on('keydown', (event) => {
@@ -33,6 +36,19 @@ export class InputHandler {
     this.mouseY = worldPoint.y;
     this.isMouseDown = pointer.isDown;
 
+    const rightDown =
+      typeof pointer.rightButtonDown === 'function'
+        ? pointer.rightButtonDown()
+        : (pointer.buttons & 2) !== 0;
+    this.isRightMouseDown = rightDown;
+    const rightPressed =
+      this.lastIsRightMouseDown === null
+        ? rightDown
+        : rightDown && !this.lastIsRightMouseDown;
+    if (rightPressed) {
+      this.rightClickPending = true;
+    }
+
     const positionChanged =
       this.lastMouseX === null ||
       this.lastMouseY === null ||
@@ -44,6 +60,13 @@ export class InputHandler {
     this.lastMouseX = this.mouseX;
     this.lastMouseY = this.mouseY;
     this.lastIsMouseDown = this.isMouseDown;
+    this.lastIsRightMouseDown = this.isRightMouseDown;
+  }
+
+  consumeRightClick() {
+    const pending = this.rightClickPending;
+    this.rightClickPending = false;
+    return pending;
   }
 
   getMouseAngle(x, y) {

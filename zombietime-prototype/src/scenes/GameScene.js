@@ -31,6 +31,7 @@ export default class GameScene extends Phaser.Scene {
     this.rng = null;
     this.debugInvincibleZombies = false;
     this.debugHideFog = false;
+    this.debugShowHeatmap = false;
     this.mapSeed = null;
     this.isDetached = false;
     this.isDraggingCamera = false;
@@ -123,6 +124,9 @@ export default class GameScene extends Phaser.Scene {
 
     // Step 6: Initialize InputHandler
     this.inputHandler = new InputHandler(this);
+    if (this.input?.mouse?.disableContextMenu) {
+      this.input.mouse.disableContextMenu();
+    }
 
     // Step 8: Initialize EntityManager
     this.entityManager = new EntityManager(this);
@@ -136,6 +140,7 @@ export default class GameScene extends Phaser.Scene {
     const mapData = this.mapManager.generateMap(mapSeed);
     this.rng = this.mapManager.rng;
     this.mapManager.setFogHidden(this.debugHideFog);
+    this.mapManager.setHeatmapVisible(this.debugShowHeatmap);
 
     this.matter.world.on('collisionstart', this.handleMatterCollision, this);
 
@@ -192,6 +197,9 @@ export default class GameScene extends Phaser.Scene {
 
     if (this.inputHandler) {
       this.inputHandler.update();
+      if (this.inputHandler.consumeRightClick && this.inputHandler.consumeRightClick()) {
+        this.spawnDebugZombieAtCursor();
+      }
     }
 
     if (this.simulationManager) {
@@ -280,6 +288,15 @@ export default class GameScene extends Phaser.Scene {
       this.debugHideFog = !this.debugHideFog;
       this.mapManager.setFogHidden(this.debugHideFog);
       console.log('Debug: fog of war', this.debugHideFog ? 'HIDDEN' : 'VISIBLE');
+    });
+
+    // Press 'H' to toggle nav heatmap
+    this.input.keyboard.on('keydown-H', () => {
+      this.debugShowHeatmap = !this.debugShowHeatmap;
+      if (this.mapManager?.setHeatmapVisible) {
+        this.mapManager.setHeatmapVisible(this.debugShowHeatmap);
+      }
+      console.log('Debug: heatmap', this.debugShowHeatmap ? 'ON' : 'OFF');
     });
 
     // Hold 'R' to rewind; release to replay
@@ -398,6 +415,18 @@ export default class GameScene extends Phaser.Scene {
     if (zombie) {
       this.attachToZombie(zombie);
     }
+  }
+
+  spawnDebugZombieAtCursor() {
+    if (!this.inputHandler || !this.entityManager) {
+      return;
+    }
+
+    const x = this.inputHandler.mouseX;
+    const y = this.inputHandler.mouseY;
+    const zombie = new Zombie(this, x, y);
+    zombie.setControlMode('ai');
+    this.entityManager.addZombie(zombie);
   }
 
   handleMatterCollision(event) {

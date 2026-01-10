@@ -15,12 +15,19 @@ const DEFAULT_COLORS = {
 
 const DEFAULT_SEED = CONSTANTS.MAP_SEED || 'graveyard';
 
+
+const HEATMAP_ALPHA = 0.35;
+const HEATMAP_BLOCKED_ALPHA = 0.25;
+const HEATMAP_EMPTY_ALPHA = 0.08;
+const HEATMAP_BLOCKED_COLOR = 0x111111;
+
 const buildConfig = (seed, overrides = {}) => {
   const base = {
     seed: seed ?? DEFAULT_SEED,
     mapWidth: CONSTANTS.WORLD_WIDTH,
     mapHeight: CONSTANTS.WORLD_HEIGHT,
     gridCellSize: CONSTANTS.MAP_GRID_CELL_SIZE,
+    borderSize: CONSTANTS.MAP_BORDER_SIZE,
     graveyard: {
       width: CONSTANTS.MAP_GRAVEYARD_WIDTH,
       height: CONSTANTS.MAP_GRAVEYARD_HEIGHT,
@@ -167,11 +174,30 @@ const segmentIntersectsRect = (x1, y1, x2, y2, rect) => {
   );
 };
 
-const buildWalkableGrid = (mapWidth, mapHeight, cellSize, blockers) => {
+const getAlignedCellRange = (minSize, maxSize, cellSize) => {
+  const minCells = Math.max(1, Math.ceil(minSize / cellSize));
+  const maxCells = Math.max(minCells, Math.floor(maxSize / cellSize));
+  return { minCells, maxCells };
+};
+
+const getAlignedPositionRange = (minPos, maxPos, cellSize) => {
+  const minCell = Math.ceil(minPos / cellSize);
+  const maxCell = Math.floor(maxPos / cellSize);
+  return { minCell, maxCell };
+};
+
+const hashGridCell = (col, row) => {
+  const colSeed = Math.imul(col + 1, 73856093);
+  const rowSeed = Math.imul(row + 1, 19349663);
+  return (colSeed ^ rowSeed) >>> 0;
+};
+
+const buildWalkableGrid = (mapWidth, mapHeight, cellSize, blockers = [], options = {}) => {
   const cols = Math.ceil(mapWidth / cellSize);
   const rows = Math.ceil(mapHeight / cellSize);
   const grid = Array.from({ length: rows }, () => Array(cols).fill(true));
   let walkableCount = 0;
+  const borderSize = options.borderSize ?? 0;
 
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
@@ -181,7 +207,20 @@ const buildWalkableGrid = (mapWidth, mapHeight, cellSize, blockers) => {
         width: cellSize,
         height: cellSize,
       };
-      const blocked = blockers.some((rect) => rect.blocksMovement && rectsOverlap(cellRect, rect));
+      let blocked = false;
+
+      if (borderSize > 0) {
+        blocked =
+          cellRect.x < borderSize ||
+          cellRect.y < borderSize ||
+          cellRect.x + cellRect.width > mapWidth - borderSize ||
+          cellRect.y + cellRect.height > mapHeight - borderSize;
+      }
+
+      if (!blocked && blockers.length > 0) {
+        blocked = blockers.some((rect) => rect.blocksMovement && rectsOverlap(cellRect, rect));
+      }
+
       grid[row][col] = !blocked;
       if (!blocked) {
         walkableCount += 1;
@@ -254,6 +293,10 @@ const cellToWorld = (col, row, cellSize) => {
 
 const clampToBounds = (value, min, max) => {
   return Math.max(min, Math.min(max, value));
+};
+
+const clamp01 = (value) => {
+  return Math.max(0, Math.min(1, value));
 };
 
 const getDistanceMultiplier = (distanceRatio, distanceBands) => {
@@ -356,8 +399,17 @@ export class MapManager {
     this.buildings = [];
     this.lowObstacles = [];
     this.movementBlockers = [];
+    this.borderBlocks = [];
+    this.navGrid = null;
+    this.humanDistanceGrid = null;
+    this.humanDistanceMax = 0;
+    this.heatmapGraphics = this.scene.add.graphics();
+    this.heatmapGraphics.setDepth(9);
+    this.heatmapGraphics.setVisible(false);
+    this.heatmapVisible = false;
     this.buildingBodies = [];
     this.obstacleBodies = [];
+    this.borderBodies = [];
     this.fogOfWar = null;
     this.fogBrush = null;
     this.fogBrushRadius = 0;
@@ -482,6 +534,7 @@ export class MapManager {
       humans: [],
       reachableCells,
       gridCellSize: config.gridCellSize,
+      borderSize: config.borderSize,
       mapWidth,
       mapHeight,
       maxDistance: flood.maxDistance,
@@ -509,6 +562,7 @@ export class MapManager {
       humans: [],
       reachableCells: [],
       gridCellSize: config.gridCellSize,
+      borderSize: config.borderSize,
       mapWidth: config.mapWidth,
       mapHeight: config.mapHeight,
       maxDistance: 0,
@@ -555,12 +609,21 @@ export class MapManager {
     } = options;
     const mapWidth = config.mapWidth;
     const mapHeight = config.mapHeight;
+    const cellSize = config.gridCellSize;
+    const borderSize = config.borderSize ?? 0;
+    const margin = Math.max(config.graveyard.margin, borderSize);
+    const { minCells, maxCells } = getAlignedCellRange(minSize, maxSize, cellSize);
 
     for (let attempt = 0; attempt < config.maxPlacementAttempts; attempt += 1) {
-      const width = randomInt(rng, minSize, maxSize);
-      const height = randomInt(rng, minSize, maxSize);
-      const x = randomInt(rng, config.graveyard.margin, mapWidth - width - config.graveyard.margin);
-      const y = randomInt(rng, config.graveyard.margin, mapHeight - height - config.graveyard.margin);
+      const width = randomInt(rng, minCells, maxCells) * cellSize;
+      const height = randomInt(rng, minCells, maxCells) * cellSize;
+      const xRange = getAlignedPositionRange(margin, mapWidth - width - margin, cellSize);
+      const yRange = getAlignedPositionRange(margin, mapHeight - height - margin, cellSize);
+      if (xRange.maxCell < xRange.minCell || yRange.maxCell < yRange.minCell) {
+        continue;
+      }
+      const x = randomInt(rng, xRange.minCell, xRange.maxCell) * cellSize;
+      const y = randomInt(rng, yRange.minCell, yRange.maxCell) * cellSize;
       const rect = {
         x,
         y,
@@ -611,7 +674,8 @@ export class MapManager {
         config.mapWidth,
         config.mapHeight,
         config.gridCellSize,
-        movementRects
+        movementRects,
+        { borderSize: config.borderSize }
       );
       const spawnCell = this.getSpawnCell(graveyard.spawn, config.gridCellSize);
       const flood = floodFill(grid, spawnCell.col, spawnCell.row);
@@ -826,11 +890,20 @@ export class MapManager {
     this.mapData = mapData;
     this.buildings = mapData.buildings;
     this.lowObstacles = mapData.lowObstacles;
-    this.movementBlockers = [...mapData.buildings, ...mapData.lowObstacles].filter(
-      (rect) => rect.blocksMovement
-    );
+
+    const mapWidth = mapData.mapWidth ?? CONSTANTS.WORLD_WIDTH;
+    const mapHeight = mapData.mapHeight ?? CONSTANTS.WORLD_HEIGHT;
+    const borderSize = mapData.borderSize ?? CONSTANTS.MAP_BORDER_SIZE;
+    this.borderBlocks = this.createBorderBlocks(mapWidth, mapHeight, borderSize);
+
+    this.movementBlockers = [
+      ...mapData.buildings,
+      ...mapData.lowObstacles,
+      ...this.borderBlocks,
+    ].filter((rect) => rect.blocksMovement);
 
     this.clearObstacleBodies();
+    this.clearBorderBodies();
     this.createObstacleBodies(mapData.buildings, DEFAULT_COLORS.building, {
       isBuilding: true,
       category: this.collisionCategories.building,
@@ -841,6 +914,8 @@ export class MapManager {
       category: this.collisionCategories.obstacle,
       collidesWith: [this.collisionCategories.actor],
     });
+    this.createBorderBodies(this.borderBlocks);
+    this.rebuildNavigationGrid();
 
     this.initializeFog();
   }
@@ -884,6 +959,268 @@ export class MapManager {
         this.buildingBodies.push(shape);
       } else {
         this.obstacleBodies.push(shape);
+      }
+    }
+  }
+
+  createBorderBlocks(mapWidth, mapHeight, borderSize) {
+    if (!borderSize || borderSize <= 0) {
+      return [];
+    }
+
+    const safeHeight = Math.max(0, mapHeight - borderSize * 2);
+
+    return [
+      {
+        x: 0,
+        y: 0,
+        width: mapWidth,
+        height: borderSize,
+        blocksMovement: true,
+        blocksLOS: false,
+      },
+      {
+        x: 0,
+        y: mapHeight - borderSize,
+        width: mapWidth,
+        height: borderSize,
+        blocksMovement: true,
+        blocksLOS: false,
+      },
+      {
+        x: 0,
+        y: borderSize,
+        width: borderSize,
+        height: safeHeight,
+        blocksMovement: true,
+        blocksLOS: false,
+      },
+      {
+        x: mapWidth - borderSize,
+        y: borderSize,
+        width: borderSize,
+        height: safeHeight,
+        blocksMovement: true,
+        blocksLOS: false,
+      },
+    ].filter((rect) => rect.width > 0 && rect.height > 0);
+  }
+
+  clearBorderBodies() {
+    for (const body of this.borderBodies) {
+      if (body && body.destroy) {
+        body.destroy();
+      }
+    }
+    this.borderBodies = [];
+  }
+
+  createBorderBodies(rects) {
+    if (!rects || rects.length === 0) {
+      return;
+    }
+
+    for (const rect of rects) {
+      const shape = this.scene.add.rectangle(
+        rect.x + rect.width / 2,
+        rect.y + rect.height / 2,
+        rect.width,
+        rect.height,
+        0x000000,
+        0
+      );
+      shape.setDepth(0);
+      shape.setVisible(false);
+      this.scene.matter.add.gameObject(shape, { isStatic: true });
+      if (shape.body) {
+        shape.body.label = 'border';
+      }
+      if (shape.setCollisionCategory) {
+        shape.setCollisionCategory(this.collisionCategories.building);
+      }
+      if (shape.setCollidesWith) {
+        shape.setCollidesWith([this.collisionCategories.actor]);
+      }
+      this.borderBodies.push(shape);
+    }
+  }
+
+  rebuildNavigationGrid() {
+    const mapWidth = this.mapData?.mapWidth ?? CONSTANTS.WORLD_WIDTH;
+    const mapHeight = this.mapData?.mapHeight ?? CONSTANTS.WORLD_HEIGHT;
+    const cellSize = this.mapData?.gridCellSize ?? CONSTANTS.MAP_GRID_CELL_SIZE;
+    const nav = buildWalkableGrid(
+      mapWidth,
+      mapHeight,
+      cellSize,
+      this.movementBlockers
+    );
+    this.navGrid = { ...nav, cellSize };
+    this.humanDistanceGrid = null;
+    this.humanDistanceMax = 0;
+    if (this.heatmapVisible) {
+      this.renderHeatmap();
+    }
+  }
+
+  updateHumanDistanceGrid(humans) {
+    if (!this.navGrid) {
+      this.rebuildNavigationGrid();
+    }
+    const navGrid = this.navGrid;
+    if (!navGrid) {
+      return;
+    }
+
+    const { grid, cols, rows, cellSize } = navGrid;
+    const distances = Array.from({ length: rows }, () => Array(cols).fill(-1));
+    const queue = [];
+
+    if (Array.isArray(humans)) {
+      for (const human of humans) {
+        if (!human || !human.isAlive) {
+          continue;
+        }
+        const cell = this.getNavCell(human.x, human.y, cellSize, rows, cols);
+        if (!cell) {
+          continue;
+        }
+        const { row, col } = cell;
+        if (!grid[row][col]) {
+          continue;
+        }
+        if (distances[row][col] === 0) {
+          continue;
+        }
+        distances[row][col] = 0;
+        queue.push([row, col]);
+      }
+    }
+
+    let maxDistance = 0;
+    let index = 0;
+    while (index < queue.length) {
+      const [row, col] = queue[index];
+      index += 1;
+      const baseDistance = distances[row][col];
+      const neighbors = [
+        [row - 1, col],
+        [row + 1, col],
+        [row, col - 1],
+        [row, col + 1],
+      ];
+
+      for (const [nr, nc] of neighbors) {
+        if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) {
+          continue;
+        }
+        if (!grid[nr][nc] || distances[nr][nc] >= 0) {
+          continue;
+        }
+        distances[nr][nc] = baseDistance + 1;
+        maxDistance = Math.max(maxDistance, distances[nr][nc]);
+        queue.push([nr, nc]);
+      }
+    }
+
+    this.humanDistanceGrid = distances;
+    this.humanDistanceMax = maxDistance;
+
+    if (this.heatmapVisible) {
+      this.renderHeatmap();
+    }
+  }
+
+  getNavigationGrid() {
+    return this.navGrid;
+  }
+
+  getHumanDistanceGrid() {
+    return this.humanDistanceGrid;
+  }
+
+  getNavCell(x, y, cellSize, rows, cols) {
+    const size = cellSize ?? this.navGrid?.cellSize ?? CONSTANTS.MAP_GRID_CELL_SIZE;
+    const row = Math.floor(y / size);
+    const col = Math.floor(x / size);
+    const maxRows = rows ?? this.navGrid?.rows ?? 0;
+    const maxCols = cols ?? this.navGrid?.cols ?? 0;
+
+    if (row < 0 || col < 0 || row >= maxRows || col >= maxCols) {
+      return null;
+    }
+
+    return { row, col };
+  }
+
+  getHumanDistanceAtCell(row, col) {
+    const grid = this.humanDistanceGrid;
+    if (!grid || row < 0 || col < 0 || row >= grid.length || col >= grid[0].length) {
+      return -1;
+    }
+
+    return grid[row][col];
+  }
+
+  getCellFallbackAngle(row, col) {
+    const hash = hashGridCell(col, row);
+    const normalized = (hash % 360) / 360;
+    return normalized * TWO_PI;
+  }
+
+  setHeatmapVisible(visible) {
+    this.heatmapVisible = Boolean(visible);
+    if (this.heatmapGraphics) {
+      this.heatmapGraphics.setVisible(this.heatmapVisible);
+      if (!this.heatmapVisible) {
+        this.heatmapGraphics.clear();
+      }
+    }
+
+    if (this.heatmapVisible) {
+      this.renderHeatmap();
+    }
+  }
+
+  renderHeatmap() {
+    if (!this.heatmapGraphics || !this.navGrid) {
+      return;
+    }
+
+    const distanceGrid = this.humanDistanceGrid;
+    if (!distanceGrid) {
+      return;
+    }
+
+    const { grid, rows, cols, cellSize } = this.navGrid;
+    const maxDistance = this.humanDistanceMax;
+
+    this.heatmapGraphics.clear();
+
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        const x = col * cellSize;
+        const y = row * cellSize;
+
+        if (!grid[row][col]) {
+          this.heatmapGraphics.fillStyle(HEATMAP_BLOCKED_COLOR, HEATMAP_BLOCKED_ALPHA);
+          this.heatmapGraphics.fillRect(x, y, cellSize, cellSize);
+          continue;
+        }
+
+        const distance = distanceGrid[row][col];
+        if (distance < 0) {
+          this.heatmapGraphics.fillStyle(0x000000, HEATMAP_EMPTY_ALPHA);
+          this.heatmapGraphics.fillRect(x, y, cellSize, cellSize);
+          continue;
+        }
+
+        const t = clamp01(maxDistance > 0 ? distance / maxDistance : 0);
+        const r = Math.round(255 * (1 - t));
+        const g = Math.round(255 * t);
+        const color = (r << 16) | (g << 8);
+        this.heatmapGraphics.fillStyle(color, HEATMAP_ALPHA);
+        this.heatmapGraphics.fillRect(x, y, cellSize, cellSize);
       }
     }
   }

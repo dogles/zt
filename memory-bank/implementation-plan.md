@@ -154,7 +154,7 @@ During rewinds, replay previous zombie actions deterministically. Switch to AI w
 
 **Validation Test**: After reanimation, verify previous zombies replay their recorded actions exactly. Confirm AI takeover when timeline exhausted.
 
-**Note**: AI takeover after replay ends is deferred; zombies will remain stationary once their replay data ends until AI behavior is implemented later.
+**Note**: AI takeover after replay ends now uses the navigation distance grid with LOS gating for direct human targeting.
 
 ## Remaining TODOs
 

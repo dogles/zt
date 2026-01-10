@@ -499,3 +499,22 @@ AI takeover after replay data ends is deferred. When replays are exhausted, zomb
 - Queued replay bite actions and applied them in post-physics to match live bite timing; replay zombies no longer trigger proximity-based bites.
 - Added a tiny replay bite range tolerance (`REPLAY_BITE_TOLERANCE = 0.05`) to absorb floating point drift after rewinds.
 
+
+---
+
+## Phase 7: Zombie AI Navigation + Debug Tooling
+
+**Status**: Completed
+**Date**: January 10, 2026
+
+#### What Was Done
+- Aligned map generation to a 64x64 navigation grid and added a 64px non-traversable border.
+- Added a per-frame human distance field (multi-source BFS) over the navigation grid.
+- Implemented AI zombie steering toward lower-distance neighbor cells with deterministic fallback directioning.
+- Added LOS gating so AI only aims directly at humans when there is a clear line of sight; otherwise it follows the grid.
+- Added a debug heatmap overlay for the distance grid and a right-click cheat to spawn AI zombies at the cursor.
+- Updated the in-game Cheat/Debug pane to list new controls.
+
+#### Validation Results
+- Verified AI zombies use grid navigation and no longer stick in tight corridors when LOS is blocked.
+- Verified heatmap toggle (H) shows grid distances and RMB spawns AI zombies at the cursor.

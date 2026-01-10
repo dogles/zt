@@ -458,6 +458,9 @@ zombietime-prototype/
 - Resolve movement collisions with buildings/obstacles via sliding projection
 - Update fog visibility around zombies
 - Persist fog across time rewinds
+- Maintain a 64x64 navigation grid and border blockers for AI steering
+- Compute a per-frame human distance field for zombie AI pathing
+- Provide an optional heatmap overlay for debugging the distance grid
 
 **Key State**:
 - `seed` - Deterministic RNG seed for map generation
@@ -467,6 +470,10 @@ zombietime-prototype/
 - `graveyard` - Spawn zone rectangle and initial zombie spawn point
 - `walkableGrid` - Grid marking movement-blocked cells
 - `reachableGrid` - Flood-fill result from graveyard
+- `navGrid` - Walkable navigation grid metadata (rows/cols/cell size)
+- `humanDistanceGrid` / `humanDistanceMax` - Distance field to nearest human
+- `borderBlocks` / `borderBodies` - Non-traversable map border colliders
+- `heatmapGraphics` / `heatmapVisible` - Debug overlay for grid distances
 - `mapWidth, mapHeight` - World size
 - `buildingBodies` / `obstacleBodies` - Static Matter bodies for collision
 - `collisionCategories` - Matter collision filters for buildings, obstacles, actors, and bullets
@@ -479,6 +486,9 @@ zombietime-prototype/
 - `resolveMovement(x, y, dx, dy, radius)` - Slide movement along blockers
 - `spawnHumans(config)` - Procedurally place humans with weights/clusters
 - `generatePatrolRoute(startX, startY)` - Create waypoint path with collision avoidance
+- `rebuildNavigationGrid()` - Recompute walkable nav grid and reset distance field
+- `updateHumanDistanceGrid(humans)` - Multi-source BFS distance field per sim step
+- `setHeatmapVisible(visible)` / `renderHeatmap()` - Toggle and render the grid heatmap overlay
 
 **Procedural Generation Algorithm**:
 1. **Graveyard**: Reserve a spawn zone for the initial zombie
