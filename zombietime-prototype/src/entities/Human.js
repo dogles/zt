@@ -18,9 +18,25 @@ const HUMAN_COLORS = {
 };
 const HUMAN_IDLE_ANGLES = [0, 45, 90, 135, 180];
 const HUMAN_TEXTURE_KEYS = {
-  civilian: 'civ-idle',
+  civilian: {
+    idle: 'civ-idle',
+    flee: 'civ-flee',
+  },
 };
 const DEFAULT_HUMAN_TEXTURE_KEY = 'cop-idle';
+
+const getHumanTextureKey = (type, isFleeing) => {
+  const entry = HUMAN_TEXTURE_KEYS[type];
+  if (entry) {
+    if (isFleeing && entry.flee) {
+      return entry.flee;
+    }
+    if (entry.idle) {
+      return entry.idle;
+    }
+  }
+  return DEFAULT_HUMAN_TEXTURE_KEY;
+};
 
 class RangedWeapon {
   constructor({ cooldown, reloadTime, rounds, spread, pellets = 1, damage }) {
@@ -135,7 +151,7 @@ export class Human extends Entity {
       patrolRoute = null,
     } = resolvedOptions;
     const color = HUMAN_COLORS[type] ?? HUMAN_COLORS.civilian;
-    const textureKey = HUMAN_TEXTURE_KEYS[type] ?? DEFAULT_HUMAN_TEXTURE_KEY;
+    const textureKey = getHumanTextureKey(type, false);
 
     const spriteSize = CONSTANTS.HUMAN_SPRITE_SIZE;
     const categories = scene.mapManager.collisionCategories;
@@ -158,6 +174,7 @@ export class Human extends Entity {
 
     if (this.sprite) {
       this.sprite.setDisplaySize(spriteSize, spriteSize);
+      this.sprite.setDepth(CONSTANTS.ENTITY_RENDER_DEPTH_LIVING);
       if (this.sprite.setFrame) {
         this.sprite.setFrame(0);
       }
@@ -168,6 +185,8 @@ export class Human extends Entity {
     this.velocityY = 0;
     this.health = 100;
     this.isAlive = true;
+    this.isFleeing = false;
+    this.fleeCooldownRemaining = 0;
     this.weapon = null; // Will be set based on type
     this.hasThrownMolotov = false;
     this.bitingZombies = new Set();
@@ -188,6 +207,7 @@ export class Human extends Entity {
       return;
     }
 
+    this.isFleeing = false;
     const usesPhysics = this.usesPhysics && this.bodySprite.body;
 
     if (this.weapon) {
@@ -220,9 +240,11 @@ export class Human extends Entity {
     const detectionRadius = this.getDetectionRadius();
     const target = detectionRadius ? this.findNearestZombie(zombies, detectionRadius) : null;
     let handled = false;
+    let wantsToFlee = false;
 
     if (this.type === 'civilian') {
       if (target) {
+        wantsToFlee = true;
         this.fleeFrom(target, deltaTime);
         handled = true;
       }
@@ -233,6 +255,7 @@ export class Human extends Entity {
       }
 
       if (target) {
+        wantsToFlee = true;
         this.fleeFrom(target, deltaTime);
         handled = true;
       }
@@ -250,6 +273,16 @@ export class Human extends Entity {
       this.patrol(deltaTime);
     }
 
+    if (wantsToFlee) {
+      this.isFleeing = true;
+      this.fleeCooldownRemaining = CONSTANTS.HUMAN_FLEE_COOLDOWN_SECONDS ?? 0;
+    } else if (this.fleeCooldownRemaining > 0) {
+      this.fleeCooldownRemaining = Math.max(0, this.fleeCooldownRemaining - deltaTime);
+      if (this.fleeCooldownRemaining > 0) {
+        this.isFleeing = true;
+      }
+    }
+
     this.updateSpriteFacing();
   }
 
@@ -257,6 +290,12 @@ export class Human extends Entity {
     const sprite = this.sprite;
     if (!sprite) {
       return;
+    }
+
+    const textureKey = getHumanTextureKey(this.type, this.isFleeing);
+    if (sprite.texture?.key !== textureKey) {
+      sprite.setTexture(textureKey);
+      this.lastFacingAngle = null;
     }
 
     const speedSq = this.velocityX * this.velocityX + this.velocityY * this.velocityY;
@@ -662,6 +701,8 @@ export class Human extends Entity {
       velocityY: this.velocityY,
       health: this.health,
       isAlive: this.isAlive,
+      isFleeing: this.isFleeing,
+      fleeCooldownRemaining: this.fleeCooldownRemaining,
       type: this.type,
       patrolRoute: this.patrolRoute,
       currentWaypointIndex: this.currentWaypointIndex,
@@ -679,6 +720,8 @@ export class Human extends Entity {
     this.velocityY = state.velocityY ?? 0;
     this.health = state.health ?? this.health;
     this.isAlive = state.isAlive !== false;
+    this.isFleeing = Boolean(state.isFleeing);
+    this.fleeCooldownRemaining = state.fleeCooldownRemaining ?? 0;
     this.type = state.type ?? this.type;
     this.patrolRoute = state.patrolRoute ?? this.patrolRoute;
     this.currentWaypointIndex = state.currentWaypointIndex ?? 0;

@@ -13,7 +13,11 @@ Add-Type -AssemblyName System.Drawing
 
 $assetsDir = Join-Path $PSScriptRoot "..\\assets\\$AssetName"
 $images = Get-ChildItem -Path $assetsDir -Filter '*.png' -File |
-  Where-Object { $_.Name -notmatch '\.scaled\.png$' -and $_.Name -ne $SpritesheetName }
+  Where-Object {
+    $_.Name -notmatch '\.scaled\.png$' -and
+    $_.Name -notmatch 'spritesheet\.png$' -and
+    $_.Name -ne $SpritesheetName
+  }
 
 if ($OnlyName) {
   $images = $images | Where-Object { $_.Name -eq $OnlyName }

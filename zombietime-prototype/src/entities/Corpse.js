@@ -14,13 +14,18 @@ const CORPSE_COLORS = {
   militia: 0x6f4b2e,
   bomber: 0x8a4b4b,
 };
+const CORPSE_TEXTURE_KEYS = {
+  civilian: 'civ-corpse',
+};
+const DEFAULT_CORPSE_TEXTURE_KEY = 'cop-corpse';
 
 export class Corpse extends Entity {
   constructor(scene, x, y, humanType = 'civilian') {
     const spriteSize = CONSTANTS.HUMAN_SPRITE_SIZE;
     const color = CORPSE_COLORS[humanType] ?? CORPSE_COLORS.civilian;
+    const textureKey = CORPSE_TEXTURE_KEYS[humanType] ?? DEFAULT_CORPSE_TEXTURE_KEY;
     super(scene, x, y, {
-      textureKey: 'cop-corpse',
+      textureKey,
       width: spriteSize,
       height: spriteSize,
       color,
@@ -30,6 +35,7 @@ export class Corpse extends Entity {
 
     if (this.sprite) {
       this.sprite.setDisplaySize(spriteSize, spriteSize);
+      this.sprite.setDepth(CONSTANTS.ENTITY_RENDER_DEPTH_CORPSE);
     }
 
     this.humanType = humanType;

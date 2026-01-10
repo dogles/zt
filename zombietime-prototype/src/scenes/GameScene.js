@@ -9,7 +9,9 @@ import Human from '../entities/Human.js';
 import zombieIdleSheetUrl from '../../assets/zombie/zombie-idle-spritesheet.png';
 import copIdleSheetUrl from '../../assets/cop/cop-idle-spritesheet.png';
 import civIdleSheetUrl from '../../assets/civ/civ-idle-spritesheet.png';
+import civFleeSheetUrl from '../../assets/civ/civ-flee-spritesheet.png';
 import copCorpseUrl from '../../assets/cop/cop-corpse.scaled.png';
+import civCorpseUrl from '../../assets/civ/civ-corpse.scaled.png';
 
 /**
  * GameScene - Main Phaser scene for ZOMBIETIME
@@ -67,7 +69,12 @@ export default class GameScene extends Phaser.Scene {
       frameWidth: 256,
       frameHeight: 256,
     });
+    this.load.spritesheet('civ-flee', civFleeSheetUrl, {
+      frameWidth: 256,
+      frameHeight: 256,
+    });
     this.load.image('cop-corpse', copCorpseUrl);
+    this.load.image('civ-corpse', civCorpseUrl);
   }
 
   /**

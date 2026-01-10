@@ -28,6 +28,7 @@ export class Zombie extends Entity {
 
     if (this.sprite) {
       this.sprite.setDisplaySize(spriteSize, spriteSize);
+      this.sprite.setDepth(CONSTANTS.ENTITY_RENDER_DEPTH_LIVING);
       if (this.sprite.setFrame) {
         this.sprite.setFrame(0);
       }

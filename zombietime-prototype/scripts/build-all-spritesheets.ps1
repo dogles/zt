@@ -12,12 +12,13 @@ if (-not (Test-Path $sheetScript)) {
 }
 
 & $resizeScript -AssetName 'zombie' -SpritesheetName 'zombie-idle-spritesheet.png'
-& $sheetScript -AssetName 'zombie' -Prefix 'zombie' -OutputName 'zombie-idle-spritesheet.png'
+& $sheetScript -AssetName 'zombie' -Prefix 'zombie' -State 'idle' -OutputName 'zombie-idle-spritesheet.png'
 
 & $resizeScript -AssetName 'cop' -SpritesheetName 'cop-idle-spritesheet.png'
-& $sheetScript -AssetName 'cop' -Prefix 'cop' -OutputName 'cop-idle-spritesheet.png'
+& $sheetScript -AssetName 'cop' -Prefix 'cop' -State 'idle' -OutputName 'cop-idle-spritesheet.png'
 
 & $resizeScript -AssetName 'civ' -SpritesheetName 'civ-idle-spritesheet.png'
-& $sheetScript -AssetName 'civ' -Prefix 'civ' -OutputName 'civ-idle-spritesheet.png'
+& $sheetScript -AssetName 'civ' -Prefix 'civ' -State 'idle' -OutputName 'civ-idle-spritesheet.png'
+& $sheetScript -AssetName 'civ' -Prefix 'civ' -State 'flee' -OutputName 'civ-flee-spritesheet.png'
 
 Write-Host 'Updated zombie, cop, and civilian spritesheets.'

@@ -16,6 +16,8 @@ export const CONSTANTS = {
   PHYSICS_ENGINE: 'matter', // Using Matter.js for advanced collision and raycasting
   MATTER_BASE_DELTA,
   MATTER_VELOCITY_SCALE: FIXED_STEP_SECONDS, // Convert px/sec to distance per fixed step
+  ENTITY_RENDER_DEPTH_LIVING: 2,
+  ENTITY_RENDER_DEPTH_CORPSE: 1,
 
   // Fixed-step simulation
   FIXED_STEP_HZ,
@@ -60,6 +62,7 @@ export const CONSTANTS = {
   HUMAN_ROTATION_SPEED: 180, // degrees/second
   HUMAN_PATROL_SPEED: 200, // pixels/second
   HUMAN_FLEE_SPEED: 300, // pixels/second (must be faster than ZOMBIE_SPEED)
+  HUMAN_FLEE_COOLDOWN_SECONDS: 0.3, // delay before switching flee -> idle
   HUMAN_SPRITE_SIZE: 64, // pixels
   HUMAN_COLLISION_RADIUS: 32, // pixels
 

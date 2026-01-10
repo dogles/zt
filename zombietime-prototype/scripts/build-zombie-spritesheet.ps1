@@ -1,6 +1,7 @@
 param(
   [string]$AssetName = 'zombie',
   [string]$Prefix = 'zombie',
+  [string]$State = 'idle',
   [string]$OutputName = '',
   [int]$TileSize = 256
 )
@@ -10,11 +11,11 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $assetsDir = Join-Path $PSScriptRoot "..\\assets\\$AssetName"
-$outputFile = if ($OutputName) { $OutputName } else { "$Prefix-idle-spritesheet.png" }
+$outputFile = if ($OutputName) { $OutputName } else { "$Prefix-$State-spritesheet.png" }
 $outputPath = Join-Path $assetsDir $outputFile
 
-$pattern = "^$Prefix-(\d+)-idle\.scaled\.png$"
-$entries = Get-ChildItem -Path $assetsDir -Filter "$Prefix-*-idle.scaled.png" -File |
+$pattern = "^$Prefix-(\d+)-$State\.scaled\.png$"
+$entries = Get-ChildItem -Path $assetsDir -Filter "$Prefix-*-$State.scaled.png" -File |
   Where-Object { $_.Name -match $pattern } |
   ForEach-Object {
     [PSCustomObject]@{
