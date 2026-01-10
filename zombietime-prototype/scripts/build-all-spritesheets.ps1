@@ -17,4 +17,7 @@ if (-not (Test-Path $sheetScript)) {
 & $resizeScript -AssetName 'cop' -SpritesheetName 'cop-idle-spritesheet.png'
 & $sheetScript -AssetName 'cop' -Prefix 'cop' -OutputName 'cop-idle-spritesheet.png'
 
-Write-Host 'Updated zombie and cop spritesheets.'
+& $resizeScript -AssetName 'civ' -SpritesheetName 'civ-idle-spritesheet.png'
+& $sheetScript -AssetName 'civ' -Prefix 'civ' -OutputName 'civ-idle-spritesheet.png'
+
+Write-Host 'Updated zombie, cop, and civilian spritesheets.'

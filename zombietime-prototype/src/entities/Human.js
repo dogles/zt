@@ -16,7 +16,11 @@ const HUMAN_COLORS = {
   militia: 0x8b5a2b,
   bomber: 0xd9534f,
 };
-const COP_IDLE_ANGLES = [0, 45, 90, 135, 180];
+const HUMAN_IDLE_ANGLES = [0, 45, 90, 135, 180];
+const HUMAN_TEXTURE_KEYS = {
+  civilian: 'civ-idle',
+};
+const DEFAULT_HUMAN_TEXTURE_KEY = 'cop-idle';
 
 class RangedWeapon {
   constructor({ cooldown, reloadTime, rounds, spread, pellets = 1, damage }) {
@@ -131,12 +135,13 @@ export class Human extends Entity {
       patrolRoute = null,
     } = resolvedOptions;
     const color = HUMAN_COLORS[type] ?? HUMAN_COLORS.civilian;
+    const textureKey = HUMAN_TEXTURE_KEYS[type] ?? DEFAULT_HUMAN_TEXTURE_KEY;
 
     const spriteSize = CONSTANTS.HUMAN_SPRITE_SIZE;
     const categories = scene.mapManager.collisionCategories;
 
     super(scene, x, y, {
-      textureKey: 'cop-idle',
+      textureKey,
       width: spriteSize,
       height: spriteSize,
       color,
@@ -267,8 +272,8 @@ export class Human extends Entity {
     const angleDegrees = (angleRadians * 180) / Math.PI;
     const absAngle = Math.abs(angleDegrees);
     const availableAngles = sprite.texture?.frameTotal
-      ? COP_IDLE_ANGLES.slice(0, sprite.texture.frameTotal)
-      : COP_IDLE_ANGLES;
+      ? HUMAN_IDLE_ANGLES.slice(0, sprite.texture.frameTotal)
+      : HUMAN_IDLE_ANGLES;
     let snappedAngle = availableAngles[0];
     let closestDiff = Infinity;
 
