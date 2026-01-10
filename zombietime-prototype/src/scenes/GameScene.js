@@ -41,6 +41,11 @@ export default class GameScene extends Phaser.Scene {
     this.clockText = null;
     this.wasDetachedOnRewind = false;
     this.isRewindHeld = false;
+    this.rewindCameraTargetCorpseId = null;
+    this.rewindCameraPanStart = null;
+    this.rewindCameraPanProgress = 0;
+    this.gameOverText = null;
+    this.isGameOver = false;
   }
 
   init(data) {
@@ -51,6 +56,10 @@ export default class GameScene extends Phaser.Scene {
     this.dragCameraStart = null;
     this.isRewindHeld = false;
     this.wasDetachedOnRewind = false;
+    this.rewindCameraTargetCorpseId = null;
+    this.rewindCameraPanStart = null;
+    this.rewindCameraPanProgress = 0;
+    this.isGameOver = false;
   }
 
   /**
@@ -185,6 +194,18 @@ export default class GameScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(20);
 
+    this.gameOverText = this.add
+      .text(CONSTANTS.CANVAS_WIDTH / 2, CONSTANTS.CANVAS_HEIGHT / 2, 'GAME OVER', {
+        fontFamily: 'Courier New',
+        fontSize: '64px',
+        color: '#f5f5f5',
+        backgroundColor: 'rgba(0, 0, 0, 0.75)',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(30)
+      .setVisible(false);
+
     // Initialize event listeners for debugging
     this.setupDebugKeybinds();
     this.setupCameraDrag();
@@ -221,6 +242,8 @@ export default class GameScene extends Phaser.Scene {
       const displayTime = this.simulationManager.getDisplayTime();
       this.clockText.setText(this.formatClock(displayTime));
     }
+
+    this.updateRewindCameraPan(dt);
   }
 
   /**
@@ -357,6 +380,44 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
+  getCameraCenter() {
+    const camera = this.cameras.main;
+    return {
+      x: camera.scrollX + camera.width / 2,
+      y: camera.scrollY + camera.height / 2,
+    };
+  }
+
+  updateRewindCameraPan(deltaTime) {
+    if (!this.simulationManager?.isRewinding || !this.entityManager) {
+      return;
+    }
+
+    if (!this.rewindCameraTargetCorpseId) {
+      return;
+    }
+
+    const targetCorpse = this.entityManager.getCorpseById(this.rewindCameraTargetCorpseId);
+    if (!targetCorpse) {
+      return;
+    }
+
+    const duration = Math.max(CONSTANTS.REWIND_TRANSITION_DURATION_SECONDS ?? 1, 1e-3);
+    this.rewindCameraPanProgress = Math.min(
+      1,
+      this.rewindCameraPanProgress + deltaTime / duration
+    );
+
+    const start = this.rewindCameraPanStart ?? this.getCameraCenter();
+    if (!this.rewindCameraPanStart) {
+      this.rewindCameraPanStart = start;
+    }
+
+    const lerpX = Phaser.Math.Linear(start.x, targetCorpse.x, this.rewindCameraPanProgress);
+    const lerpY = Phaser.Math.Linear(start.y, targetCorpse.y, this.rewindCameraPanProgress);
+    this.cameras.main.centerOn(lerpX, lerpY);
+  }
+
   detachFromPlayer() {
     this.isDetached = true;
     this.cameras.main.stopFollow();
@@ -407,9 +468,20 @@ export default class GameScene extends Phaser.Scene {
     return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }
 
-  onRewindStart() {
+  onRewindStart({ options } = {}) {
     this.wasDetachedOnRewind = this.isDetached;
     this.detachFromPlayer();
+
+    const corpseId = options?.corpseId ?? null;
+    if (corpseId) {
+      this.rewindCameraTargetCorpseId = corpseId;
+      this.rewindCameraPanStart = this.getCameraCenter();
+      this.rewindCameraPanProgress = 0;
+    } else {
+      this.rewindCameraTargetCorpseId = null;
+      this.rewindCameraPanStart = null;
+      this.rewindCameraPanProgress = 0;
+    }
   }
 
   onRewindComplete() {
@@ -417,8 +489,25 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
     const zombie = this.entityManager?.playerZombie;
+    this.rewindCameraTargetCorpseId = null;
+    this.rewindCameraPanStart = null;
+    this.rewindCameraPanProgress = 0;
     if (zombie) {
       this.attachToZombie(zombie);
+    }
+  }
+
+  onGameOver() {
+    if (this.isGameOver) {
+      return;
+    }
+    this.isGameOver = true;
+    this.rewindCameraTargetCorpseId = null;
+    this.rewindCameraPanStart = null;
+    this.rewindCameraPanProgress = 0;
+    this.detachFromPlayer();
+    if (this.gameOverText) {
+      this.gameOverText.setVisible(true);
     }
   }
 

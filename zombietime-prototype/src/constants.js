@@ -41,17 +41,21 @@ export const CONSTANTS = {
   ZOMBIE_AI_RUN_TRIGGER_RANGE: 512, // pixels
 
   // Bite mechanics
-  BITE_DURATION: 0.5, // seconds
-  BITE_DAMAGE_PER_SECOND: 20, // health reduction per second while biting
+  BITE_DURATION: 0.3, // seconds
+  BITE_DAMAGE_PER_SECOND: 100, // health reduction per second while biting
   BITE_RANGE: 0, // pixels
 
   // Rewind mechanics
-  REWIND_SPEED_MULTIPLIER: 4,
+  REWIND_SPEED_MULTIPLIER: 1,
+  REWIND_TRANSITION_DURATION_SECONDS: 1,
+  REWIND_CORPSE_SELECTION: 'newest', // 'oldest' or 'newest'
+  REWIND_USE_CORPSE_TIMESTAMP: true,
+  REWIND_MAX_DURATION_SECONDS: 5,
   SNAPSHOT_INTERVAL: 0.1, // seconds between state snapshots
-  REWIND_TARGET_OFFSET: 1.0, // seconds after corpse creation to rewind to
+  REWIND_TARGET_OFFSET: 0.25, // seconds after corpse creation to rewind to
   CHEAT_REWIND_RATE: 4, // seconds rewound per second while holding the key
   REPLAY_ANGLE_EPS: 0.03, // radians threshold for recording new replay input
-  REPLAY_BITE_TOLERANCE: 0.05, // pixels of replay leniency for bite range checks
+  REPLAY_BITE_TOLERANCE: 5, // pixels of replay leniency for bite range checks
 
   // Fog of war
   FOG_VISIBILITY_RADIUS: 512, // pixels around each zombie
@@ -71,7 +75,7 @@ export const CONSTANTS = {
   HUMAN_COLLISION_RADIUS: 32, // pixels
 
   // Bullets and weapons
-  BULLET_SPEED: 3000, // pixels/second
+  BULLET_SPEED: 2000, // pixels/second
   BULLET_TRAIL_FADE_DURATION: 0.5, // seconds
   BULLET_DAMAGE: 100,
 

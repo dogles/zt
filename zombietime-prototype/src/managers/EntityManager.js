@@ -55,6 +55,9 @@ export class EntityManager {
     this.assignEntityId(corpse);
     this.corpses.push(corpse);
     this.corpses.sort((a, b) => a.createdAt - b.createdAt);
+    if (this.scene.simulationManager?.handleCorpseAdded) {
+      this.scene.simulationManager.handleCorpseAdded(corpse, this);
+    }
   }
 
   addBullet(bullet) {
@@ -159,7 +162,23 @@ export class EntityManager {
     }
   }
 
-  getOldestUnreanimatedCorpse() {
+  getOldestUnreanimatedCorpse(options = {}) {
+    const { preferNewest = false } = options;
+
+    if (preferNewest) {
+      for (let i = this.corpses.length - 1; i >= 0; i -= 1) {
+        const corpse = this.corpses[i];
+        if (!corpse || corpse.hasBeenReanimated) {
+          continue;
+        }
+        if (corpse.isDestroyed && corpse.isDestroyed()) {
+          continue;
+        }
+        return corpse;
+      }
+      return null;
+    }
+
     for (const corpse of this.corpses) {
       if (!corpse) {
         continue;
@@ -172,6 +191,7 @@ export class EntityManager {
       }
       return corpse;
     }
+
     return null;
   }
 
@@ -313,9 +333,13 @@ export class EntityManager {
 
     for (let i = 0; i < count - 1; i += 1) {
       const actorA = actors[i];
+      const actorAIsZombie = actorA instanceof Zombie;
       const radiusA = actorA.collisionRadius ?? 0;
       for (let j = i + 1; j < count; j += 1) {
         const actorB = actors[j];
+        if (actorAIsZombie && actorB instanceof Zombie) {
+          continue;
+        }
         const radiusB = actorB.collisionRadius ?? 0;
         const minDist = radiusA + radiusB;
         if (minDist <= 0) {

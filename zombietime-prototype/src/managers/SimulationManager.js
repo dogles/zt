@@ -14,10 +14,13 @@ export class SimulationManager {
     this.isRewinding = false;
     this.rewindTarget = 0;
     this.rewindSpeed = 4; // 4x speed
+    this.defaultRewindSpeed = CONSTANTS.REWIND_SPEED_MULTIPLIER ?? this.rewindSpeed;
     this.rewindTime = 0;
     this.rewindTargetTime = 0;
     this.rewindCorpseId = null;
     this.rewindReason = null;
+    this.pendingRewindRequest = null;
+    this.isGameOver = false;
     this.isManualRewinding = false;
     this.isReplayForward = false;
     this.isPlaybackPaused = false;
@@ -38,6 +41,7 @@ export class SimulationManager {
     this.alpha = 0;
     this.lastPlayerZombieAlive = true;
     this.replayLogs = new Map();
+    this.lastReanimationTime = 0;
   }
 
   recordSnapshot(entityManager) {
@@ -201,6 +205,14 @@ export class SimulationManager {
   }
 
   update(deltaTime, entityManager, inputHandler) {
+    if (this.isGameOver) {
+      if (entityManager) {
+        entityManager.updateRender(1);
+      }
+      this.alpha = 1;
+      return this.alpha;
+    }
+
     const deltaSeconds = Number.isFinite(deltaTime) ? deltaTime : 0;
     if (deltaSeconds > 0) {
       this.accumulator += deltaSeconds;
@@ -238,6 +250,9 @@ export class SimulationManager {
       steps < this.maxStepsPerFrame &&
       !this.isRewinding
     ) {
+      if (this.isGameOver) {
+        break;
+      }
       if (
         this.isReplayForward &&
         this.simulationTime + this.fixedStepSeconds > this.replayEndTime
@@ -288,6 +303,13 @@ export class SimulationManager {
       this.accumulator = 0;
     }
 
+    if (this.isGameOver) {
+      if (entityManager) {
+        entityManager.updateRender(1);
+      }
+      return this.alpha;
+    }
+
     const rawAlpha =
       this.fixedStepSeconds > 0 ? this.accumulator / this.fixedStepSeconds : 1;
     this.alpha = Math.max(0, Math.min(1, rawAlpha));
@@ -327,11 +349,42 @@ export class SimulationManager {
     this.rewindTargetTime = Math.max(earliest, clampedTarget);
     this.rewindTarget = this.rewindTargetTime;
     this.rewindTime = this.simulationTime;
-    this.rewindSpeed = CONSTANTS.REWIND_SPEED_MULTIPLIER ?? this.rewindSpeed;
+    this.pendingRewindRequest = null;
+    const timeDelta = Math.max(this.rewindTime - this.rewindTargetTime, 1e-4);
+    const transitionDuration =
+      Math.max(CONSTANTS.REWIND_TRANSITION_DURATION_SECONDS ?? 1, 1e-3);
+    const requiredSpeed = timeDelta / transitionDuration;
+    this.rewindSpeed = Math.max(this.defaultRewindSpeed, requiredSpeed);
     this.rewindCorpseId = options.corpseId ?? null;
     this.rewindReason = options.reason ?? null;
     this.isRewinding = true;
     this.scene.onRewindStart({ targetTime: this.rewindTargetTime, options });
+  }
+
+  shouldPreferNewestCorpse() {
+    const selection =
+      (CONSTANTS.REWIND_CORPSE_SELECTION ?? 'newest').toString().toLowerCase();
+    return selection === 'newest' || selection === 'mostrecent';
+  }
+
+  computeRewindTargetTimeFromCorpse(corpse) {
+    let earliestReanimationTime = corpse.createdAt + Math.max(0, CONSTANTS.REWIND_TARGET_OFFSET ?? 0);
+    earliestReanimationTime = Math.max(earliestReanimationTime, this.simulationTime - (CONSTANTS.REWIND_MAX_DURATION_SECONDS ?? 0));
+    earliestReanimationTime = Math.max(earliestReanimationTime, this.lastReanimationTime + 1);
+    return earliestReanimationTime
+    // const snapshotEarliest = this.snapshots[0]?.time ?? 0;
+    // const earliestAllowed = Math.max(snapshotEarliest, (this.lastReanimationTime + 1) ?? 0);
+    // const useCorpseTimestamp = Boolean(CONSTANTS.REWIND_USE_CORPSE_TIMESTAMP ?? true);
+    // const baseCorpseTime =
+    //   useCorpseTimestamp && corpse && typeof corpse.createdAt === 'number'
+    //     ? corpse.createdAt + Math.max(0, CONSTANTS.REWIND_TARGET_OFFSET ?? 0)
+    //     : this.simulationTime;
+    // const maxDuration = Math.max(0, CONSTANTS.REWIND_MAX_DURATION_SECONDS ?? 5);
+    // const latestAllowed = Math.max(0, this.simulationTime - maxDuration);
+    // const windowStart = Math.max(earliestAllowed, latestAllowed);
+    // const windowEnd = this.simulationTime;
+    // const clampedCorpseTime = Math.max(windowStart, Math.min(baseCorpseTime, windowEnd));
+    // return clampedCorpseTime;
   }
 
   updateRewind(deltaSeconds, entityManager) {
@@ -401,6 +454,7 @@ export class SimulationManager {
     if (newPlayerZombie) {
       entityManager.playerZombie = newPlayerZombie;
       this.lastPlayerZombieAlive = newPlayerZombie.isAlive !== false;
+      this.lastReanimationTime = this.simulationTime;
     } else {
       this.lastPlayerZombieAlive = entityManager.playerZombie?.isAlive !== false;
     }
@@ -412,7 +466,13 @@ export class SimulationManager {
   }
 
   maybeStartRewindFromDeath(entityManager) {
-    if (this.isRewinding || this.isManualRewinding || this.isReplayForward) {
+    if (
+      this.isRewinding ||
+      this.isManualRewinding ||
+      this.isReplayForward ||
+      this.isGameOver ||
+      !entityManager
+    ) {
       return;
     }
 
@@ -425,16 +485,69 @@ export class SimulationManager {
     const isAlive = playerZombie.isAlive !== false;
 
     if (this.lastPlayerZombieAlive && !isAlive) {
-      const corpse = entityManager.getOldestUnreanimatedCorpse();
-      if (!corpse) {
-        console.warn('SimulationManager: no corpse available for rewind.');
-      } else {
-        const targetTime = corpse.createdAt + CONSTANTS.REWIND_TARGET_OFFSET;
+      const preferNewest = this.shouldPreferNewestCorpse();
+      const corpse = entityManager.getOldestUnreanimatedCorpse({ preferNewest });
+      if (corpse) {
+        this.pendingRewindRequest = null;
+        const targetTime = this.computeRewindTargetTimeFromCorpse(corpse);
         this.startRewind(targetTime, { corpseId: corpse.id, reason: 'death' });
+      } else {
+        const hasOtherLiving = entityManager.zombies.some(
+          (zombie) => zombie && zombie !== playerZombie && zombie.isAlive
+        );
+        if (hasOtherLiving) {
+          if (!this.pendingRewindRequest) {
+            this.pendingRewindRequest = { reason: 'death' };
+            console.log(
+              'SimulationManager: waiting for a corpse before rewinding player death.'
+            );
+          }
+        } else {
+          this.triggerGameOver();
+        }
       }
     }
 
     this.lastPlayerZombieAlive = isAlive;
+  }
+
+  handleCorpseAdded(corpse, entityManager) {
+    if (
+      !corpse ||
+      this.isGameOver ||
+      this.isRewinding ||
+      this.isManualRewinding ||
+      this.isReplayForward
+    ) {
+      return;
+    }
+
+    const playerZombie = entityManager?.playerZombie;
+    if (!playerZombie || playerZombie.isAlive) {
+      this.pendingRewindRequest = null;
+      return;
+    }
+
+    this.pendingRewindRequest = null;
+    const targetTime = this.computeRewindTargetTimeFromCorpse(corpse);
+    this.startRewind(targetTime, { corpseId: corpse.id, reason: 'death' });
+  }
+
+  triggerGameOver() {
+    if (this.isGameOver) {
+      return;
+    }
+
+    this.pendingRewindRequest = null;
+    this.isRewinding = false;
+    this.isManualRewinding = false;
+    this.isReplayForward = false;
+    this.isPlaybackPaused = true;
+    this.accumulator = 0;
+    this.alpha = 1;
+    this.isGameOver = true;
+
+    this.scene.onGameOver?.();
   }
 
   getDisplayTime() {
