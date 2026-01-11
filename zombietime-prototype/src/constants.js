@@ -47,6 +47,7 @@ export const CONSTANTS = {
   BITE_RANGE: 0, // pixels
 
   // Rewind mechanics
+  PLAYER_ZOMBIE_RESPAWN_DELAY : 1, // seconds to increase simulation after each respawn
   REWIND_SPEED_MULTIPLIER: 1,
   REWIND_TRANSITION_DURATION_SECONDS: 1,
   REWIND_CORPSE_SELECTION: 'oldest', // 'oldest', 'newest', 'closest'

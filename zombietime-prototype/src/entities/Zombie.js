@@ -29,6 +29,7 @@ export class Zombie extends Entity {
       },
     });
 
+    this.addedRespawn = false;
     this.velocityX = 0;
     this.velocityY = 0;
     this.currentSpeed = CONSTANTS.ZOMBIE_SPEED;
@@ -211,11 +212,18 @@ export class Zombie extends Entity {
       }
     } else if (this.controlMode === 'replay') {
       if (typeof this.deathTime === 'number' && elapsed >= this.deathTime) {
-        this.updateRunState(deltaTime, false);
-        this.setControlMode('ai');
-        this.stopMovement();
-        this.updateSpriteFacing();
-        this.updateSpeedTint();
+        // this.updateRunState(deltaTime, false);
+        // this.setControlMode('ai');
+        // this.stopMovement();
+        // this.updateSpriteFacing();
+        // this.updateSpeedTint();
+        // if (this.health > 0) {
+        //   if (!this.addedRespawn) {
+        //     this.addedRespawn = true;
+        //     this.scene.simulationManager.numRespawns++;
+        //   }
+        //   this.sprite.setAlpha(0);
+        // }
         return;
       }
 
@@ -342,7 +350,7 @@ export class Zombie extends Entity {
     this.biteTarget = null;
   }
 
-  takeDamage(amount) {
+  takeDamage(amount, source = null) {
     if (this.scene.debugInvincibleZombies) {
       return;
     }
@@ -818,6 +826,7 @@ export class Zombie extends Entity {
       id: this.id,
       x: this.x,
       y: this.y,
+      alpha: this.sprite?.alpha ?? 1,
       rotation: this.rotation,
       velocityX: this.velocityX,
       velocityY: this.velocityY,
@@ -873,6 +882,7 @@ export class Zombie extends Entity {
     this.prevRotation = this.rotation;
 
     if (this.sprite) {
+      this.sprite.setAlpha(state.alpha ?? 1);
       this.updateSpriteTextureForState();
     }
 

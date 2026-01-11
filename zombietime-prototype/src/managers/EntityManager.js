@@ -52,6 +52,7 @@ const getSegmentCircleIntersectionFraction = (
 export class EntityManager {
   constructor(scene) {
     this.scene = scene;
+    this.spawn = null;
     this.zombies = [];
     this.humans = [];
     this.corpses = [];
@@ -549,15 +550,13 @@ export class EntityManager {
     }
   }
 
-  reanimateCorpse(corpse) {
-    if (!corpse || corpse.hasBeenReanimated) {
-      return null;
-    }
+  // reanimateCorpse(corpse) {
+  //   if (!corpse || corpse.hasBeenReanimated) {
+  //     return null;
+  //   }
 
-    const zombie = new Zombie(this.scene, corpse.x, corpse.y);
-    corpse.hasBeenReanimated = true;
-    corpse.destroy();
-    this.removeCorpse(corpse);
+  respawnPlayerZombie() {
+    const zombie = new Zombie(this.scene, this.spawn.x, this.spawn.y); // corpse.x, corpse.y);
     this.addZombie(zombie);
     this.playerZombie = zombie;
     return zombie;

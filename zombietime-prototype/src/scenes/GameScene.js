@@ -32,7 +32,7 @@ export default class GameScene extends Phaser.Scene {
     this.mapManager = null;
     this.rng = null;
     this.debugInvincibleZombies = false;
-    this.debugHideFog = false;
+    this.debugHideFog = true;
     this.debugShowHeatmap = false;
     this.mapSeed = null;
     this.isDetached = false;
@@ -42,7 +42,7 @@ export default class GameScene extends Phaser.Scene {
     this.clockText = null;
     this.wasDetachedOnRewind = false;
     this.isRewindHeld = false;
-    this.rewindCameraTargetCorpseId = null;
+    this.rewindTargetPoint = null;
     this.rewindCameraPanStart = null;
     this.rewindCameraPanProgress = 0;
     this.gameOverText = null;
@@ -57,7 +57,7 @@ export default class GameScene extends Phaser.Scene {
     this.dragCameraStart = null;
     this.isRewindHeld = false;
     this.wasDetachedOnRewind = false;
-    this.rewindCameraTargetCorpseId = null;
+    this.rewindTargetPoint = null;
     this.rewindCameraPanStart = null;
     this.rewindCameraPanProgress = 0;
     this.isGameOver = false;
@@ -168,7 +168,9 @@ export default class GameScene extends Phaser.Scene {
     const startX = spawn.x;
     const startY = spawn.y;
     const playerZombie = new Zombie(this, startX, startY);
+    this.entityManager.spawn = spawn;
     this.entityManager.addZombie(playerZombie);
+    this.simulationManager.nextRespawnTime += CONSTANTS.PLAYER_ZOMBIE_RESPAWN_DELAY;
 
     const humanSpawns = mapData?.humans ?? [];
     for (const humanSpawn of humanSpawns) {
@@ -180,7 +182,7 @@ export default class GameScene extends Phaser.Scene {
     }
     console.log('Humans spawned:', this.entityManager.humans.length);
     // Step 5: Setup camera to follow player (will be updated when player zombie exists)
-    this.cameras.main.setBounds(0, 0, CONSTANTS.WORLD_WIDTH, CONSTANTS.WORLD_HEIGHT);
+    //this.cameras.main.setBounds(0, 0, CONSTANTS.WORLD_WIDTH, CONSTANTS.WORLD_HEIGHT);
     this.cameras.main.setZoom(1);
     if (this.entityManager.playerZombie && this.entityManager.playerZombie.sprite) {
       this.cameras.main.startFollow(this.entityManager.playerZombie.sprite);
@@ -243,6 +245,29 @@ export default class GameScene extends Phaser.Scene {
     if (this.clockText && this.simulationManager) {
       const displayTime = this.simulationManager.getDisplayTime();
       this.clockText.setText(this.formatClock(displayTime));
+    }
+
+    let x0 = Infinity, x1 = -Infinity;
+    let y0 = Infinity, y1 = -Infinity;
+    let hasZombies = false;
+    for (const zombie of this.entityManager.zombies) {
+      if (zombie?.isAlive) {
+        x0 = Math.min(x0, zombie.x - 128);
+        y0 = Math.min(y0, zombie.y - 128);
+        x1 = Math.max(x1, zombie.x + 128);
+        y1 = Math.max(y1, zombie.y + 128);
+        hasZombies = true;
+      }
+    }
+
+    if (hasZombies) {
+      let cx = this.cameras.main.midPoint.x;
+      let cy = this.cameras.main.midPoint.y;
+      let vpw = Math.max(CONSTANTS.CANVAS_WIDTH, (cx - x0) * 2, (x1 - cx) * 2);
+      let vph = Math.max(CONSTANTS.CANVAS_HEIGHT, (cy - y0) * 2, (y1 - cy) * 2);
+      console.log({ vpw, vph });
+      const zoom = Math.max(vpw / CONSTANTS.CANVAS_WIDTH, vph / CONSTANTS.CANVAS_HEIGHT);
+      this.cameras.main.setZoom(1 / zoom);
     }
 
     this.updateRewindCameraPan(dt);
@@ -395,12 +420,7 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (!this.rewindCameraTargetCorpseId) {
-      return;
-    }
-
-    const targetCorpse = this.entityManager.getCorpseById(this.rewindCameraTargetCorpseId);
-    if (!targetCorpse) {
+    if (!this.rewindTargetPoint) {
       return;
     }
 
@@ -415,8 +435,8 @@ export default class GameScene extends Phaser.Scene {
       this.rewindCameraPanStart = start;
     }
 
-    const lerpX = Phaser.Math.Linear(start.x, targetCorpse.x, this.rewindCameraPanProgress);
-    const lerpY = Phaser.Math.Linear(start.y, targetCorpse.y, this.rewindCameraPanProgress);
+    const lerpX = Phaser.Math.Linear(start.x, this.rewindTargetPoint.x, this.rewindCameraPanProgress);
+    const lerpY = Phaser.Math.Linear(start.y, this.rewindTargetPoint.y, this.rewindCameraPanProgress);
     this.cameras.main.centerOn(lerpX, lerpY);
   }
 
@@ -476,11 +496,11 @@ export default class GameScene extends Phaser.Scene {
 
     const corpseId = options?.corpseId ?? null;
     if (corpseId) {
-      this.rewindCameraTargetCorpseId = corpseId;
+      this.rewindTargetPoint = this.entityManager.spawn; // corpseId;
       this.rewindCameraPanStart = this.getCameraCenter();
       this.rewindCameraPanProgress = 0;
     } else {
-      this.rewindCameraTargetCorpseId = null;
+      this.rewindTargetPoint = null;
       this.rewindCameraPanStart = null;
       this.rewindCameraPanProgress = 0;
     }
@@ -491,7 +511,7 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
     const zombie = this.entityManager?.playerZombie;
-    this.rewindCameraTargetCorpseId = null;
+    this.rewindTargetPoint = null;
     this.rewindCameraPanStart = null;
     this.rewindCameraPanProgress = 0;
     if (zombie) {
@@ -504,7 +524,7 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
     this.isGameOver = true;
-    this.rewindCameraTargetCorpseId = null;
+    this.rewindTargetPoint = null;
     this.rewindCameraPanStart = null;
     this.rewindCameraPanProgress = 0;
     this.detachFromPlayer();

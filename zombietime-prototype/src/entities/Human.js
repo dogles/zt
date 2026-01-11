@@ -405,7 +405,7 @@ export class Human extends Entity {
         return;
       }
 
-      target.takeDamage(this.weapon.damage);
+      target.takeDamage(this.weapon.damage, this);
       this.weapon.triggerSwing();
       return;
     }
@@ -733,7 +733,7 @@ export class Human extends Entity {
     this.bitingZombies.delete(zombie);
 
     if (this.bitingZombies.size === 0) {
-      this.die();
+      this.die(zombie);
     }
   }
 
@@ -748,7 +748,7 @@ export class Human extends Entity {
     this.bitingZombies.clear();
   }
 
-  takeDamage(amount) {
+  takeDamage(amount, source = null) {
     if (!this.isAlive) {
       return;
     }
@@ -756,11 +756,11 @@ export class Human extends Entity {
     this.health = Math.max(0, this.health - amount);
 
     if (this.health <= 0) {
-      this.die();
+      this.die(source);
     }
   }
 
-  die() {
+  die(source = null) {
     if (!this.isAlive) {
       return;
     }
@@ -769,6 +769,10 @@ export class Human extends Entity {
     this.isAlive = false;
     this.velocityX = 0;
     this.velocityY = 0;
+
+    if (source == this.scene.entityManager.playerZombie) {
+      this.scene.simulationManager.numRespawns++;
+    }
 
     const corpse = new Corpse(this.scene, this.x, this.y, this.type);
     this.scene.entityManager.addCorpse(corpse);

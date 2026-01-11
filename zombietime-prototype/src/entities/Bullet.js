@@ -110,7 +110,7 @@ export class Bullet {
       return;
     }
 
-    target.takeDamage(this.damage);
+    target.takeDamage(this.damage, this.owner);
 
     this.deactivate();
   }
