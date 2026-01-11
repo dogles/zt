@@ -9,8 +9,8 @@ import { CONSTANTS } from '../constants.js';
 const TWO_PI = Math.PI * 2;
 
 const DEFAULT_COLORS = {
-  building: 0x2c2c2c,
-  obstacle: 0x343434,
+  building: 0x8b4513,
+  obstacle: 0x2c2c2c,
 };
 
 const DEFAULT_SEED = CONSTANTS.MAP_SEED || 'graveyard';
@@ -172,6 +172,71 @@ const segmentIntersectsRect = (x1, y1, x2, y2, rect) => {
     segmentsIntersect(x1, y1, x2, y2, right, bottom, left, bottom) ||
     segmentsIntersect(x1, y1, x2, y2, left, bottom, left, top)
   );
+};
+
+const getSegmentAabbIntersectionFraction = (x1, y1, x2, y2, rect) => {
+  if (!rect || typeof rect.width !== 'number' || typeof rect.height !== 'number') {
+    return null;
+  }
+
+  const minX = Math.min(rect.x, rect.x + rect.width);
+  const maxX = Math.max(rect.x, rect.x + rect.width);
+  const minY = Math.min(rect.y, rect.y + rect.height);
+  const maxY = Math.max(rect.y, rect.y + rect.height);
+  let tMin = 0;
+  let tMax = 1;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const epsilon = 1e-6;
+
+  const updateInterval = (origin, delta, minBound, maxBound) => {
+    if (Math.abs(delta) < epsilon) {
+      return origin >= minBound && origin <= maxBound;
+    }
+    const inv = 1 / delta;
+    let t1 = (minBound - origin) * inv;
+    let t2 = (maxBound - origin) * inv;
+    if (t1 > t2) {
+      const temp = t1;
+      t1 = t2;
+      t2 = temp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    return tMin <= tMax;
+  };
+
+  if (!updateInterval(x1, dx, minX, maxX) || !updateInterval(y1, dy, minY, maxY)) {
+    return null;
+  }
+
+  if (tMax < 0 || tMin > 1) {
+    return null;
+  }
+
+  return Math.max(tMin, 0);
+};
+
+
+const getSegmentSegmentIntersectionParameter = (x1, y1, x2, y2, x3, y3, x4, y4) => {
+  const d1x = x2 - x1;
+  const d1y = y2 - y1;
+  const d2x = x4 - x3;
+  const d2y = y4 - y3;
+
+  const denominator = d1x * d2y - d1y * d2x;
+  if (denominator === 0) {
+    return null;
+  }
+
+  const s = ((x1 - x3) * d2y - (y1 - y3) * d2x) / denominator;
+  const t = ((x1 - x3) * d1y - (y1 - y3) * d1x) / denominator;
+
+  if (s < 0 || s > 1 || t < 0 || t > 1) {
+    return null;
+  }
+
+  return s;
 };
 
 const getAlignedCellRange = (minSize, maxSize, cellSize) => {
@@ -1352,6 +1417,41 @@ export class MapManager {
     graphics.fillStyle(0xffffff, CONSTANTS.FOG_BLUR_CORE_ALPHA);
     graphics.fillCircle(0, 0, radius * CONSTANTS.FOG_BLUR_CORE_RATIO);
     return graphics;
+  }
+
+  getSegmentImpactPoint(x1, y1, x2, y2) {
+    if (!this.buildings || this.buildings.length === 0) {
+      return null;
+    }
+
+    let closestFraction = null;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+
+    for (const rect of this.buildings) {
+      if (!rect?.blocksLOS) {
+        continue;
+      }
+
+      const fraction = getSegmentAabbIntersectionFraction(x1, y1, x2, y2, rect);
+      if (fraction == null) {
+        continue;
+      }
+
+      if (closestFraction === null || fraction < closestFraction) {
+        closestFraction = fraction;
+      }
+    }
+
+    if (closestFraction === null) {
+      return null;
+    }
+
+    return {
+      x: x1 + dx * closestFraction,
+      y: y1 + dy * closestFraction,
+      fraction: closestFraction,
+    };
   }
 
   isBlocked(x1, y1, x2, y2) {

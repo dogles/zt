@@ -9,6 +9,46 @@ import Human from '../entities/Human.js';
 import Corpse from '../entities/Corpse.js';
 import Bullet from '../entities/Bullet.js';
 
+const getSegmentCircleIntersectionFraction = (
+  x1,
+  y1,
+  x2,
+  y2,
+  cx,
+  cy,
+  radius
+) => {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const fx = x1 - cx;
+  const fy = y1 - cy;
+  const a = dx * dx + dy * dy;
+  if (a === 0) {
+    return null;
+  }
+
+  const b = 2 * (fx * dx + fy * dy);
+  const c = fx * fx + fy * fy - radius * radius;
+  const discriminant = b * b - 4 * a * c;
+
+  if (discriminant < 0) {
+    return null;
+  }
+
+  const sqrtDisc = Math.sqrt(discriminant);
+  const t1 = (-b - sqrtDisc) / (2 * a);
+  if (t1 >= 0 && t1 <= 1) {
+    return t1;
+  }
+
+  const t2 = (-b + sqrtDisc) / (2 * a);
+  if (t2 >= 0 && t2 <= 1) {
+    return t2;
+  }
+
+  return null;
+};
+
 export class EntityManager {
   constructor(scene) {
     this.scene = scene;
@@ -23,6 +63,47 @@ export class EntityManager {
     this.bulletTrails = [];
     this.trailGraphics = scene.add.graphics();
     this.trailGraphics.setDepth(5);
+  }
+
+  findFirstHumanBlocker(sourceHuman, startX, startY, endX, endY, ignoreHuman = null) {
+    let closest = null;
+    let closestFraction = Infinity;
+
+    for (const human of this.humans) {
+      if (!human || !human.isAlive) {
+        continue;
+      }
+      if (human === sourceHuman || human === ignoreHuman) {
+        continue;
+      }
+
+      const radius =
+        human.collisionRadius ??
+        (human.sprite?.displayWidth ? human.sprite.displayWidth / 2 : 8);
+      const fraction = getSegmentCircleIntersectionFraction(
+        startX,
+        startY,
+        endX,
+        endY,
+        human.x,
+        human.y,
+        radius
+      );
+
+      if (fraction == null || fraction < 0 || fraction > 1) {
+        continue;
+      }
+
+      if (fraction < closestFraction) {
+        closestFraction = fraction;
+        closest = {
+          human,
+          fraction,
+        };
+      }
+    }
+
+    return closest;
   }
 
   addZombie(zombie) {
@@ -157,9 +238,6 @@ export class EntityManager {
       corpse.syncFromBody({ syncRotation: false });
     }
 
-    for (const bullet of this.bullets) {
-      bullet.syncFromBody();
-    }
   }
 
   getOldestUnreanimatedCorpse(options = {}) {
@@ -247,6 +325,8 @@ export class EntityManager {
   }
 
   updateBulletsPost(deltaTime) {
+    const mapManager = this.scene.mapManager;
+
     for (const bullet of this.bullets) {
       bullet.postSimUpdate(deltaTime);
 
@@ -254,9 +334,39 @@ export class EntityManager {
         continue;
       }
 
-      const hitTarget = this.findBulletTarget(bullet);
-      if (hitTarget) {
-        bullet.onHit(hitTarget);
+      const startX = bullet.prevX;
+      const startY = bullet.prevY;
+      const endX = bullet.x;
+      const endY = bullet.y;
+
+      const targetHit = this.findBulletHitAlongSegment(
+        bullet,
+        startX,
+        startY,
+        endX,
+        endY
+      );
+      const buildingImpact = mapManager?.getSegmentImpactPoint(
+        startX,
+        startY,
+        endX,
+        endY
+      );
+      const targetFraction = targetHit?.fraction ?? Infinity;
+      const buildingFraction = buildingImpact?.fraction ?? Infinity;
+
+      if (targetHit && targetFraction <= buildingFraction) {
+        bullet.x = targetHit.point.x;
+        bullet.y = targetHit.point.y;
+        bullet.onHit(targetHit.target);
+        continue;
+      }
+
+      if (buildingImpact) {
+        bullet.x = buildingImpact.x;
+        bullet.y = buildingImpact.y;
+        bullet.deactivate();
+        continue;
       }
     }
 
@@ -570,7 +680,12 @@ export class EntityManager {
     }
   }
 
-  findBulletTarget(bullet) {
+  findBulletHitAlongSegment(bullet, startX, startY, endX, endY) {
+    const bulletRadius = bullet.sprite?.displayWidth
+      ? bullet.sprite.displayWidth / 2
+      : 0;
+    let closest = null;
+    let closestFraction = Infinity;
     const targets = [...this.zombies, ...this.humans];
 
     for (const target of targets) {
@@ -578,26 +693,38 @@ export class EntityManager {
         continue;
       }
 
-      if (this.isBulletColliding(bullet, target)) {
-        return target;
+      const targetRadius = target.sprite?.displayWidth
+        ? target.sprite.displayWidth / 2
+        : 8;
+      const combinedRadius = targetRadius + bulletRadius;
+      const fraction = getSegmentCircleIntersectionFraction(
+        startX,
+        startY,
+        endX,
+        endY,
+        target.x,
+        target.y,
+        combinedRadius
+      );
+
+      if (fraction == null || fraction < 0 || fraction > 1) {
+        continue;
+      }
+
+      if (fraction < closestFraction) {
+        closestFraction = fraction;
+        closest = {
+          target,
+          fraction,
+          point: {
+            x: startX + (endX - startX) * fraction,
+            y: startY + (endY - startY) * fraction,
+          },
+        };
       }
     }
 
-    return null;
-  }
-
-  isBulletColliding(bullet, target) {
-    const bulletRadius = bullet.sprite?.displayWidth
-      ? bullet.sprite.displayWidth / 2
-      : 2;
-    const targetRadius = target.sprite?.displayWidth
-      ? target.sprite.displayWidth / 2
-      : 8;
-    const dx = target.x - bullet.x;
-    const dy = target.y - bullet.y;
-    const radius = bulletRadius + targetRadius;
-
-    return dx * dx + dy * dy <= radius * radius;
+    return closest;
   }
 }
 

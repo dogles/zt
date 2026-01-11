@@ -6,7 +6,7 @@
 import { CONSTANTS } from '../constants.js';
 import Entity from './Entity.js';
 
-const BULLET_SIZE = 4;
+const BULLET_SIZE = 1;
 const BULLET_COLOR = 0xf5f5f5;
 const MOLOTOV_COLOR = 0xf5a623;
 
@@ -24,35 +24,11 @@ export class Bullet {
     this.owner = options.owner ?? null;
     this.kind = options.kind ?? 'bullet';
     this.isBullet = true;
-    this.bodySprite = null;
-    this.sprite = null;
-    this.usesPhysics = false;
 
     const textureKey = `bullet-${this.kind}`;
     const color = this.kind === 'molotov' ? MOLOTOV_COLOR : BULLET_COLOR;
     this.trailColor = color;
     Entity.ensurePlaceholderTexture(scene, textureKey, BULLET_SIZE, BULLET_SIZE, color);
-
-    this.bodySprite = scene.matter.add.sprite(x, y, textureKey);
-    this.bodySprite.setSensor(true);
-    this.bodySprite.setIgnoreGravity(true);
-    this.bodySprite.setCircle(BULLET_SIZE / 2);
-    this.bodySprite.setFrictionAir(0);
-    const categories = scene.mapManager.collisionCategories;
-    this.bodySprite.setCollisionCategory(categories.bullet);
-    this.bodySprite.setCollidesWith([categories.building]);
-    if (this.bodySprite.body) {
-      this.bodySprite.body.label = 'bullet';
-    }
-    this.bodySprite.setData('entity', this);
-    this.bodySprite.setData('entityType', 'bullet');
-    const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
-    this.bodySprite.setVelocity(
-      this.velocityX * velocityScale,
-      this.velocityY * velocityScale
-    );
-    this.bodySprite.setVisible(false);
-    this.usesPhysics = Boolean(this.bodySprite.body);
 
     this.sprite = scene.add.sprite(x, y, textureKey);
     this.sprite.setOrigin(0.5, 0.5);
@@ -65,63 +41,57 @@ export class Bullet {
     this.prevY = this.y;
   }
 
-  syncFromBody() {
-    if (!this.bodySprite || !this.bodySprite.body) {
-      return;
-    }
-
-    this.x = this.bodySprite.x;
-    this.y = this.bodySprite.y;
-  }
-
   updateSim(deltaTime) {
     if (!this.isActive) {
       return;
     }
 
-    if (this.usesPhysics) {
-      const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
-      this.bodySprite.setVelocity(
-        this.velocityX * velocityScale,
-        this.velocityY * velocityScale
-      );
-      return;
+    let px = this.x;
+    let py = this.y;
+    let ex = px + this.velocityX * deltaTime;
+    let ey = py + this.velocityY * deltaTime;
+
+    const targetHit = this.scene.entityManager.findBulletHitAlongSegment(
+      this, px, py, ex, ey
+    )
+    const buildingImpact = this.scene.mapManager.getSegmentImpactPoint(px, py, ex, ey);
+    const targetFraction = targetHit?.fraction ?? Infinity;
+    const buildingFraction = buildingImpact?.fraction ?? Infinity;
+
+    if (targetHit && targetFraction <= buildingFraction) {
+      this.x = targetHit.point.x;
+      this.y = targetHit.point.y;
+      this.onHit(targetHit.target);
+    } else if (buildingImpact) {
+      this.x = buildingImpact.x;
+      this.y = buildingImpact.y;
+      this.deactivate();
+    } else {
+      this.x = ex;
+      this.y = ey;
+
+      if (
+        this.x < 0 ||
+        this.y < 0 ||
+        this.x > CONSTANTS.WORLD_WIDTH ||
+        this.y > CONSTANTS.WORLD_HEIGHT
+      ) {
+        this.deactivate();
+      }
     }
 
-    this.x += this.velocityX * deltaTime;
-    this.y += this.velocityY * deltaTime;
-  }
-
-  postSimUpdate(deltaTime) {
-    if (!this.isActive) {
-      return;
-    }
-
-    const entityManager = this.scene.entityManager;
-    entityManager.addBulletTrailSegment({
-      x1: this.prevX,
-      y1: this.prevY,
+    this.scene.entityManager.addBulletTrailSegment({
+      x1: px,
+      y1: py,
       x2: this.x,
       y2: this.y,
       life: CONSTANTS.BULLET_TRAIL_FADE_DURATION,
       maxLife: CONSTANTS.BULLET_TRAIL_FADE_DURATION,
       color: this.trailColor,
     });
+  }
 
-    if (
-      this.x < 0 ||
-      this.y < 0 ||
-      this.x > CONSTANTS.WORLD_WIDTH ||
-      this.y > CONSTANTS.WORLD_HEIGHT
-    ) {
-      this.deactivate();
-      return;
-    }
-
-    const mapManager = this.scene.mapManager;
-    if (mapManager.isBlocked(this.prevX, this.prevY, this.x, this.y)) {
-      this.deactivate();
-    }
+  postSimUpdate(deltaTime) {
   }
 
   updateRender(alpha = 1) {
@@ -147,11 +117,6 @@ export class Bullet {
 
   deactivate() {
     this.isActive = false;
-
-    if (this.bodySprite) {
-      this.bodySprite.destroy();
-      this.bodySprite = null;
-    }
 
     if (this.sprite) {
       this.sprite.destroy();
@@ -183,15 +148,6 @@ export class Bullet {
     this.isActive = state.isActive !== false;
     this.pendingOwnerId = state.ownerId ?? null;
     this.trailColor = this.kind === 'molotov' ? MOLOTOV_COLOR : BULLET_COLOR;
-
-    if (this.bodySprite) {
-      this.bodySprite.setPosition(this.x, this.y);
-      const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
-      this.bodySprite.setVelocity(
-        this.velocityX * velocityScale,
-        this.velocityY * velocityScale
-      );
-    }
 
     this.prevX = this.x;
     this.prevY = this.y;

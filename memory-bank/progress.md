@@ -518,3 +518,24 @@ AI takeover after replay data ends is deferred. When replays are exhausted, zomb
 #### Validation Results
 - Verified AI zombies use grid navigation and no longer stick in tight corridors when LOS is blocked.
 - Verified heatmap toggle (H) shows grid distances and RMB spawns AI zombies at the cursor.
+
+---
+
+## Phase 8: Combat and Bullet Behavior Refinements
+
+### Step 18: Raycast Bullets, Aim Constraints, and Blocking Checks
+**Status**: Completed
+**Date**: January 11, 2026
+
+#### What Was Done
+- Rebuilt the `Bullet` entity to skip Matter.js entirely, advance by velocity each sim tick, and raycast the segment against both humans and buildings to impact at the earliest hit.
+- Added precise segment-vs-AABB math to `MapManager` so LOS blockers return accurate intersection fractions and colored buildings brown/light-grey obstacles for easier visualization.
+- Taught human ranged AI to respect LOS: they now refuse to fire through buildings or other humans, and humans also skip zombies that are blocked by an LOS building.
+- Added guard clauses so reloads only start after the firing cooldown clears.
+- Recorded `pendingReload` state in `RangedWeapon` snapshots so the AI's reload timing stays deterministic.
+- Documented the above in `EntityManager`/`MapManager` so future changes to physics/lighting can reuse the raycast helpers.
+
+#### Validation Results
+- Verified bullets travel to the first blocker, leave trails, and still tag zombies between their previous and new position.
+- Confirmed humans only fire when their heading is lined up, no buildings block their sight, and another human standing between them and a zombie stops the shot.
+- Confirmed reload no longer overlaps cooldown in simulation logs, and map visualization shows brown buildings with light-grey obstacles.

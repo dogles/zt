@@ -52,11 +52,21 @@ class RangedWeapon {
     this.damage = damage;
     this.cooldownRemaining = 0;
     this.reloadRemaining = 0;
+    this.pendingReload = false;
     this.roundsRemaining = rounds;
   }
 
   update(deltaTime) {
     this.cooldownRemaining = Math.max(0, this.cooldownRemaining - deltaTime);
+
+    if (!this.isReloading() && this.pendingReload && this.cooldownRemaining === 0) {
+      this.pendingReload = false;
+      if (this.reloadTime > 0) {
+        this.reloadRemaining = this.reloadTime;
+      } else {
+        this.roundsRemaining = this.rounds;
+      }
+    }
 
     if (this.reloadRemaining > 0) {
       this.reloadRemaining = Math.max(0, this.reloadRemaining - deltaTime);
@@ -83,7 +93,7 @@ class RangedWeapon {
     this.cooldownRemaining = this.cooldown;
 
     if (this.roundsRemaining === 0) {
-      this.reloadRemaining = this.reloadTime;
+      this.pendingReload = true;
     }
   }
 
@@ -92,6 +102,7 @@ class RangedWeapon {
       type: this.type,
       cooldownRemaining: this.cooldownRemaining,
       reloadRemaining: this.reloadRemaining,
+      pendingReload: this.pendingReload,
       roundsRemaining: this.roundsRemaining,
     };
   }
@@ -102,6 +113,7 @@ class RangedWeapon {
     }
     this.cooldownRemaining = state.cooldownRemaining ?? this.cooldownRemaining;
     this.reloadRemaining = state.reloadRemaining ?? this.reloadRemaining;
+    this.pendingReload = state.pendingReload ?? this.pendingReload;
     this.roundsRemaining = state.roundsRemaining ?? this.roundsRemaining;
   }
 }
@@ -207,6 +219,14 @@ export class Human extends Entity {
 
   updateBiteTint() {
     if (!this.sprite || !this.sprite.setTint || !this.isAlive) {
+      return;
+    }
+
+    const isReloading = Boolean(
+      this.weapon && typeof this.weapon.isReloading === 'function' && this.weapon.isReloading()
+    );
+    if (isReloading) {
+      this.sprite.setTint(CONSTANTS.HUMAN_RELOAD_TINT);
       return;
     }
 
@@ -395,7 +415,7 @@ export class Human extends Entity {
         return;
       }
 
-      const baseAngle = Math.atan2(target.y - this.y, target.x - this.x);
+      const baseAngle = this.rotation;
       const pellets = this.weapon.pellets || 1;
 
       for (let i = 0; i < pellets; i += 1) {
@@ -476,6 +496,16 @@ export class Human extends Entity {
     }
 
     const mapManager = this.scene.mapManager;
+    const blockedByBuilding = Boolean(
+      mapManager &&
+        mapManager.getSegmentImpactPoint &&
+        mapManager.getSegmentImpactPoint(this.x, this.y, target.x, target.y)?.fraction < 1
+    );
+
+    if (blockedByBuilding) {
+      return false;
+    }
+
     return !mapManager.isBlocked(this.x, this.y, target.x, target.y);
   }
 
@@ -603,7 +633,44 @@ export class Human extends Entity {
     if (this.usesPhysics) {
       this.bodySprite.setVelocity(0, 0);
     }
-    this.attack(target);
+
+    const aimDiffRadians = Math.atan2(
+      Math.sin(targetAngle - this.rotation),
+      Math.cos(targetAngle - this.rotation)
+    );
+    const aimDiffDegrees = Math.abs((aimDiffRadians * 180) / Math.PI);
+    const aimTolerance = CONSTANTS.HUMAN_RANGED_AIM_TOLERANCE_DEGREES ?? 5;
+
+    if (aimDiffDegrees <= aimTolerance) {
+      const startX = this.x;
+      const startY = this.y;
+      const endX = target.x;
+      const endY = target.y;
+
+      const buildingImpact = this.scene.mapManager?.getSegmentImpactPoint(
+        startX,
+        startY,
+        endX,
+        endY
+      );
+      if (buildingImpact && buildingImpact.fraction < 1) {
+        return true;
+      }
+
+      const humanBlock = this.scene.entityManager.findFirstHumanBlocker(
+        this,
+        startX,
+        startY,
+        endX,
+        endY
+      );
+      if (humanBlock) {
+        return true;
+      }
+
+      this.attack(target);
+    }
+
     return true;
   }
 

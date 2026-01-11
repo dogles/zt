@@ -73,10 +73,12 @@ export const CONSTANTS = {
   HUMAN_FLEE_COOLDOWN_SECONDS: 0.3, // delay before switching flee -> idle
   HUMAN_SPRITE_SIZE: 64, // pixels
   HUMAN_COLLISION_RADIUS: 32, // pixels
+  HUMAN_RANGED_AIM_TOLERANCE_DEGREES: 5, // degrees to target before firing
+  HUMAN_RELOAD_TINT: 0x999999, // tint while reloading
 
   // Bullets and weapons
-  BULLET_SPEED: 2000, // pixels/second
-  BULLET_TRAIL_FADE_DURATION: 0.5, // seconds
+  BULLET_SPEED: 1000, // pixels/second
+  BULLET_TRAIL_FADE_DURATION: 0.3, // seconds
   BULLET_DAMAGE: 100,
 
   // Weapon cooldowns and reload
@@ -85,16 +87,16 @@ export const CONSTANTS = {
   MELEE_DAMAGE_ARC: 90, // degrees
   MELEE_DAMAGE: 100,
 
-  POLICE_PISTOL_COOLDOWN: 0.5, // seconds
+  POLICE_PISTOL_COOLDOWN: 0.75, // seconds
   POLICE_PISTOL_ROUNDS: 6,
-  POLICE_PISTOL_RELOAD_TIME: 1.0, // seconds
+  POLICE_PISTOL_RELOAD_TIME: 2.0, // seconds
   POLICE_PISTOL_SPREAD: 0.2, // radians of spread per bullet
 
-  SWAT_SHOTGUN_COOLDOWN: 0.3, // seconds
+  SWAT_SHOTGUN_COOLDOWN: 0.5, // seconds
   SWAT_SHOTGUN_ROUNDS: 2,
-  SWAT_SHOTGUN_RELOAD_TIME: 2.0, // seconds
-  SWAT_SHOTGUN_PELLETS_PER_SHOT: 4,
-  SWAT_SHOTGUN_SPREAD: 0.2, // radians of spread cone
+  SWAT_SHOTGUN_RELOAD_TIME: 3.0, // seconds
+  SWAT_SHOTGUN_PELLETS_PER_SHOT: 6,
+  SWAT_SHOTGUN_SPREAD: 0.4, // radians of spread cone
 
   SPEC_OPS_RIFLE_COOLDOWN: 0.1, // seconds
   SPEC_OPS_RIFLE_ROUNDS: 20,
@@ -102,12 +104,12 @@ export const CONSTANTS = {
   SPEC_OPS_RIFLE_SPREAD: 0.05, // radians of spread per bullet
 
   // AI Detection Radii
-  CIVILIAN_FLEE_DETECTION_RADIUS: 300, // pixels
-  MILITIA_DETECT_RADIUS: 200, // pixels
-  POLICE_DETECT_RADIUS: 200, // pixels
-  SWAT_DETECT_RADIUS: 200, // pixels
-  SPEC_OPS_DETECT_RADIUS: 200, // pixels
-  BOMBER_DETECT_RADIUS: 200, // pixels
+  CIVILIAN_FLEE_DETECTION_RADIUS: 200, // pixels
+  MILITIA_DETECT_RADIUS: 500, // pixels
+  POLICE_DETECT_RADIUS: 500, // pixels
+  SWAT_DETECT_RADIUS: 500, // pixels
+  SPEC_OPS_DETECT_RADIUS: 500, // pixels
+  BOMBER_DETECT_RADIUS: 500, // pixels
 
   // Molotov mechanics
   MOLOTOV_FLIGHT_TIME: 0.5, // seconds to reach target
@@ -123,7 +125,7 @@ export const CONSTANTS = {
   MAP_MAX_BUILDING_SIZE: 1024,
   MAP_BUILDING_MIN_SPACING: 64,
   MAP_OBSTACLE_MIN_SIZE: 64,
-  MAP_OBSTACLE_MAX_SIZE: 256,
+  MAP_OBSTACLE_MAX_SIZE: 64,
   MAP_OBSTACLE_MIN_SPACING: 80,
   MAP_GRID_CELL_SIZE: 64,
   MAP_BORDER_SIZE: 64,
