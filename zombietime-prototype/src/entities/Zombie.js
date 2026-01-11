@@ -32,7 +32,7 @@ export class Zombie extends Entity {
     this.velocityX = 0;
     this.velocityY = 0;
     this.currentSpeed = CONSTANTS.ZOMBIE_SPEED;
-    this.runPhase = 'idle';
+    this.runTimeElapsed = Infinity;
     this.runCooldownTimer = 0;
     this.lastRunInput = false;
     this.health = CONSTANTS.ZOMBIE_HEALTH_MAX;
@@ -75,6 +75,21 @@ export class Zombie extends Entity {
     return current;
   }
 
+  timeToReach(startingSpeed, targetSpeed, acceleration) {
+    // v = u + at  =>  t = (v - u) / a
+    return Math.abs(targetSpeed - startingSpeed) / acceleration;
+  }
+
+  calcRunDuration() {
+    const baseSpeed = CONSTANTS.ZOMBIE_SPEED;
+    const runSpeed = baseSpeed * CONSTANTS.ZOMBIE_RUN_SPEED_MULTIPLIER;
+    return CONSTANTS.ZOMBIE_RUN_DURATION + this.timeToReach(runSpeed, baseSpeed, -CONSTANTS.ZOMBIE_RUN_DECELERATION);
+  }
+
+  isRunning() {
+    return this.runTimeElapsed < this.calcRunDuration();
+  }
+
   updateRunState(deltaTime, runInput) {
     const runRequested = runInput && !this.lastRunInput;
     this.lastRunInput = runInput;
@@ -86,48 +101,36 @@ export class Zombie extends Entity {
       this.runCooldownTimer = Math.max(0, this.runCooldownTimer - deltaTime);
     }
 
-    if (this.runPhase === 'idle' && runRequested && this.runCooldownTimer <= 0) {
-      this.runPhase = 'accelerating';
+    const runDuration = this.calcRunDuration();
+    if (this.runTimeElapsed >= runDuration && runRequested && this.runCooldownTimer <= 0) {
+      this.runTimeElapsed = 0;
     }
 
-    if (this.runPhase === 'accelerating') {
-      this.currentSpeed = this.moveToward(
-        this.currentSpeed,
-        runSpeed,
-        CONSTANTS.ZOMBIE_RUN_ACCELERATION * deltaTime
-      );
-      if (this.currentSpeed >= runSpeed) {
-        this.currentSpeed = runSpeed;
-        this.runPhase = 'decelerating';
+    const isRunning = this.runTimeElapsed < runDuration;
+    if (isRunning) {
+      this.runTimeElapsed += deltaTime;
+      const speedUpDuration = this.timeToReach(0, runSpeed, CONSTANTS.ZOMBIE_RUN_ACCELERATION);
+      if (this.runTimeElapsed < speedUpDuration) {
+        this.currentSpeed = this.moveToward(baseSpeed, runSpeed, CONSTANTS.ZOMBIE_RUN_ACCELERATION * this.runTimeElapsed);
       }
-    } else if (this.runPhase === 'decelerating') {
-      this.currentSpeed = this.moveToward(
-        this.currentSpeed,
-        baseSpeed,
-        CONSTANTS.ZOMBIE_RUN_DECELERATION * deltaTime
-      );
-      if (this.currentSpeed <= baseSpeed) {
-        this.currentSpeed = baseSpeed;
-        this.runPhase = 'idle';
-        this.runCooldownTimer = CONSTANTS.ZOMBIE_RUN_COOLDOWN;
+      else if (this.runTimeElapsed > CONSTANTS.ZOMBIE_RUN_DURATION) {
+        this.currentSpeed = this.moveToward(runSpeed, baseSpeed, CONSTANTS.ZOMBIE_RUN_DECELERATION * (this.runTimeElapsed - CONSTANTS.ZOMBIE_RUN_DURATION));
+      }
+      else {
+        this.currentSpeed = runSpeed;
       }
     } else {
-      this.currentSpeed = this.moveToward(
-        this.currentSpeed,
-        baseSpeed,
-        CONSTANTS.ZOMBIE_RUN_DECELERATION * deltaTime
-      );
+      this.currentSpeed = baseSpeed;
     }
-
-    return this.runPhase !== 'idle';
+    return isRunning
   }
 
   updateSpeedTint() {
-    if (!this.sprite || !this.sprite.setTint || !this.isAlive) {
+    if (!this.sprite || !this.isAlive) {
       return;
     }
 
-    if (this.isBiting || this.currentSpeed > CONSTANTS.ZOMBIE_SPEED) {
+    if (this.isBiting || this.isRunning()) {
       this.sprite.setTint(0xff4d4d);
     } else if (this.sprite.clearTint) {
       this.sprite.clearTint();
@@ -149,9 +152,7 @@ export class Zombie extends Entity {
       this.sprite.setDisplaySize(spriteSize, spriteSize);
     }
 
-    if (!this.isAlive && this.sprite.clearTint) {
-      this.sprite.clearTint();
-    }
+    this.updateSpeedTint();
   }
 
   updateSim(deltaTime, inputs) {
@@ -294,11 +295,7 @@ export class Zombie extends Entity {
       return;
     }
 
-    if (this.runPhase === 'idle') {
-      return;
-    }
-
-    if (this.currentSpeed <= CONSTANTS.ZOMBIE_SPEED) {
+    if (!this.isRunning()) {
       return;
     }
 
@@ -632,8 +629,8 @@ export class Zombie extends Entity {
     while (this.pendingReplayBites.length > 0) {
       const action = this.pendingReplayBites.shift();
       if (!this.handleReplayBite(action)) {
-        this.pendingReplayBites = [];
-        this.invalidateReplay();
+        // this.pendingReplayBites = [];
+        // this.invalidateReplay();
         break;
       }
     }
@@ -730,7 +727,7 @@ export class Zombie extends Entity {
     let runInput = false;
 
     if (nearest && runRange > 0 && nearest.distanceSq <= runRange * runRange) {
-      runInput = this.runPhase === 'idle' && this.runCooldownTimer <= 0;
+      runInput = !this.isRunning() && this.runCooldownTimer <= 0;
     }
 
     if (
@@ -833,8 +830,8 @@ export class Zombie extends Entity {
       controlMode: this.controlMode,
       spawnTime: this.spawnTime,
       deathTime: this.deathTime,
-      runPhase: this.runPhase,
       runCooldownTimer: this.runCooldownTimer,
+      runTimeElapsed : this.runTimeElapsed,
       lastRunInput: this.lastRunInput,
     };
   }
@@ -851,13 +848,10 @@ export class Zombie extends Entity {
     this.isBiting = Boolean(state.isBiting);
     this.biteTimer = state.biteTimer ?? 0;
     this.pendingBiteTargetId = state.biteTargetId ?? null;
-    this.controlMode = state.controlMode ?? this.controlMode;
     this.spawnTime = state.spawnTime ?? this.spawnTime;
     this.deathTime = state.deathTime ?? this.deathTime;
-    this.runPhase =
-      state.runPhase ??
-      (this.currentSpeed > CONSTANTS.ZOMBIE_SPEED ? 'decelerating' : 'idle');
     this.runCooldownTimer = state.runCooldownTimer ?? 0;
+    this.runTimeElapsed = state.runTimeElapsed ?? Infinity;
     this.lastRunInput = Boolean(state.lastRunInput);
     this.replayIndex = 0;
     this.lastReplayElapsed = -Infinity;
@@ -884,6 +878,7 @@ export class Zombie extends Entity {
 
     this.updateSpriteFacing();
     this.updateSpeedTint();
+    this.controlMode = 'replay';
   }
 
   resolveSnapshotReferences(entityLookup) {

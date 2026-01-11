@@ -348,6 +348,8 @@ export class SimulationManager {
     const clampedTarget = Math.min(this.simulationTime, targetTime);
     this.rewindTargetTime = Math.max(earliest, clampedTarget);
     this.rewindTarget = this.rewindTargetTime;
+
+    console.log("rewind start and end times:", this.simulationStep, this.rewindTargetTime);
     this.rewindTime = this.simulationTime;
     this.pendingRewindRequest = null;
     const timeDelta = Math.max(this.rewindTime - this.rewindTargetTime, 1e-4);
@@ -359,12 +361,6 @@ export class SimulationManager {
     this.rewindReason = options.reason ?? null;
     this.isRewinding = true;
     this.scene.onRewindStart({ targetTime: this.rewindTargetTime, options });
-  }
-
-  shouldPreferNewestCorpse() {
-    const selection =
-      (CONSTANTS.REWIND_CORPSE_SELECTION ?? 'newest').toString().toLowerCase();
-    return selection === 'newest' || selection === 'mostrecent';
   }
 
   computeRewindTargetTimeFromCorpse(corpse) {
@@ -485,8 +481,7 @@ export class SimulationManager {
     const isAlive = playerZombie.isAlive !== false;
 
     if (this.lastPlayerZombieAlive && !isAlive) {
-      const preferNewest = this.shouldPreferNewestCorpse();
-      const corpse = entityManager.getOldestUnreanimatedCorpse({ preferNewest });
+      const corpse = entityManager.getCorpseToReanimate(playerZombie.sprite.x, playerZombie.sprite.y);
       if (corpse) {
         this.pendingRewindRequest = null;
         const targetTime = this.computeRewindTargetTimeFromCorpse(corpse);

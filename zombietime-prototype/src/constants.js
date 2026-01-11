@@ -29,6 +29,7 @@ export const CONSTANTS = {
   ZOMBIE_SPEED: 256, // pixels/second
   ZOMBIE_RUN_SPEED_MULTIPLIER: 2.0,
   ZOMBIE_RUN_COOLDOWN: 0.5, // seconds between run actions
+  ZOMBIE_RUN_DURATION: 0.75, // seconds before deceleration starts (includes accel + sustain)
   ZOMBIE_RUN_ACCELERATION: 1500, // pixels/second^2 toward run speed
   ZOMBIE_RUN_DECELERATION: 1000, // pixels/second^2 toward walk speed
   ZOMBIE_ROTATION_SPEED: 360, // degrees/second
@@ -48,10 +49,10 @@ export const CONSTANTS = {
   // Rewind mechanics
   REWIND_SPEED_MULTIPLIER: 1,
   REWIND_TRANSITION_DURATION_SECONDS: 1,
-  REWIND_CORPSE_SELECTION: 'newest', // 'oldest' or 'newest'
+  REWIND_CORPSE_SELECTION: 'oldest', // 'oldest', 'newest', 'closest'
   REWIND_USE_CORPSE_TIMESTAMP: true,
-  REWIND_MAX_DURATION_SECONDS: 5,
-  SNAPSHOT_INTERVAL: 0.1, // seconds between state snapshots
+  REWIND_MAX_DURATION_SECONDS: 5000000,
+  SNAPSHOT_INTERVAL: 1, // seconds between state snapshots
   REWIND_TARGET_OFFSET: 0.25, // seconds after corpse creation to rewind to
   CHEAT_REWIND_RATE: 4, // seconds rewound per second while holding the key
   REPLAY_ANGLE_EPS: 0.03, // radians threshold for recording new replay input

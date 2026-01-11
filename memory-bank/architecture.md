@@ -1,4 +1,4 @@
-# ZOMBIETIME Architecture
+﻿# ZOMBIETIME Architecture
 
 ## Overview
 ZOMBIETIME is a 2D top-down zombie infection game built with Phaser.js 3 and Matter.js physics. The architecture uses a modular entity-manager pattern with deterministic simulation for replay mechanics.
@@ -361,7 +361,7 @@ zombietime-prototype/
 - `removeFire(fire)` - Unregister fire
 - `updateAll(deltaTime)` - Update all entities and handle collisions (Steps 8+)
   - Includes bite proximity checks and bullet collisions
-- `getOldestUnreanimatedCorpse()` - Select corpse for reanimation (Step 17)
+- `getCorpseToReanimate()` - Select corpse for reanimation (Step 17)
 - `getEntityAt(x, y, radius)` - Test helper for finding nearby entities
 - `getHumansInRadius(x, y, radius)` - Find humans near position (for AI)
 - `getZombiesInRadius(x, y, radius)` - Find zombies near position (for AI)
@@ -701,7 +701,7 @@ Runtime spritesheets live under `assets/zombie` and `assets/cop` and are loaded 
 - `addBullet(bullet)` - Register projectile (Step 14)
 - `addFire(fire)` - Register fire area (Step 23)
 - `updateAll(deltaTime)` - Update all entities, handle bite proximity, and bullet collisions
-- `getOldestUnreanimatedCorpse()` - Select corpse for reanimation (Step 17)
+- `getCorpseToReanimate()` - Select corpse for reanimation (Step 17)
 - `getEntityAt(x, y, radius)` - Test helper for finding nearby entities
 
 **Responsibility**: Tracks all entities, handles addition/removal, collision dispatch.

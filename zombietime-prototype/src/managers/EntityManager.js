@@ -240,10 +240,8 @@ export class EntityManager {
 
   }
 
-  getOldestUnreanimatedCorpse(options = {}) {
-    const { preferNewest = false } = options;
-
-    if (preferNewest) {
+  getCorpseToReanimate(fx, fy) {
+    if (CONSTANTS.REWIND_CORPSE_SELECTION === 'newest') {
       for (let i = this.corpses.length - 1; i >= 0; i -= 1) {
         const corpse = this.corpses[i];
         if (!corpse || corpse.hasBeenReanimated) {
@@ -255,19 +253,43 @@ export class EntityManager {
         return corpse;
       }
       return null;
-    }
+    } else if (CONSTANTS.REWIND_CORPSE_SELECTION === 'oldest') {
+      for (const corpse of this.corpses) {
+        if (!corpse) {
+          continue;
+        }
+        if (corpse.hasBeenReanimated) {
+          continue;
+        }
+        if (corpse.isDestroyed && corpse.isDestroyed()) {
+          continue;
+        }
+        return corpse;
+      }
+    } else if (CONSTANTS.REWIND_CORPSE_SELECTION === 'closest') {
+      let closestDistSq = Infinity;
+      let closest = null;
+      for (const corpse of this.corpses) {
+        if (!corpse) {
+          continue;
+        }
+        if (corpse.hasBeenReanimated) {
+          continue;
+        }
+        if (corpse.isDestroyed && corpse.isDestroyed()) {
+          continue;
+        }
 
-    for (const corpse of this.corpses) {
-      if (!corpse) {
-        continue;
+        const dx = corpse.x - fx;
+        const dy = corpse.y - fy;
+        const distSq = dx * dx + dy * dy;
+        if (distSq < closestDistSq) {
+          closestDistSq = distSq;
+          closest = corpse;
+        }
+
+        return closest;
       }
-      if (corpse.hasBeenReanimated) {
-        continue;
-      }
-      if (corpse.isDestroyed && corpse.isDestroyed()) {
-        continue;
-      }
-      return corpse;
     }
 
     return null;

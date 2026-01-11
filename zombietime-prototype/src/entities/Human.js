@@ -218,7 +218,7 @@ export class Human extends Entity {
   }
 
   updateBiteTint() {
-    if (!this.sprite || !this.sprite.setTint || !this.isAlive) {
+    if (!this.sprite || !this.isAlive) {
       return;
     }
 
@@ -232,7 +232,7 @@ export class Human extends Entity {
 
     if (this.bitingZombies.size > 0) {
       this.sprite.setTint(0xff4d4d);
-    } else if (this.sprite.clearTint) {
+    } else {
       this.sprite.clearTint();
     }
   }
