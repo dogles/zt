@@ -7,6 +7,7 @@ import MapManager from '../managers/MapManager.js';
 import Zombie from '../entities/Zombie.js';
 import Human from '../entities/Human.js';
 import zombieIdleSheetUrl from '../../assets/zombie/zombie-idle-spritesheet.png';
+import zombieCorpseUrl from '../../assets/zombie/zombie-corpse.scaled.png';
 import copIdleSheetUrl from '../../assets/cop/cop-idle-spritesheet.png';
 import rangerIdleSheetUrl from '../../assets/ranger/ranger-idle-spritesheet.png';
 import civIdleSheetUrl from '../../assets/civ/civ-idle-spritesheet.png';
@@ -72,6 +73,7 @@ export default class GameScene extends Phaser.Scene {
       frameWidth: 256,
       frameHeight: 256,
     });
+    this.load.image('zombie-corpse', zombieCorpseUrl);
     this.load.spritesheet('cop-idle', copIdleSheetUrl, {
       frameWidth: 256,
       frameHeight: 256,

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Zombie Entity Class
  * Represents a player-controlled zombie with movement, rotation, and bite mechanics.
  */
@@ -6,12 +6,15 @@
 import { CONSTANTS } from '../constants.js';
 import Entity from './Entity.js';
 
+const ZOMBIE_IDLE_TEXTURE_KEY = 'zombie-idle';
+const ZOMBIE_CORPSE_TEXTURE_KEY = 'zombie-corpse';
+
 export class Zombie extends Entity {
   constructor(scene, x, y) {
     const spriteSize = CONSTANTS.ZOMBIE_SPRITE_SIZE;
     const categories = scene.mapManager.collisionCategories;
     super(scene, x, y, {
-      textureKey: 'zombie-idle',
+      textureKey: ZOMBIE_IDLE_TEXTURE_KEY,
       width: spriteSize,
       height: spriteSize,
       color: 0x39d353,
@@ -25,14 +28,6 @@ export class Zombie extends Entity {
         collidesWith: [categories.building, categories.obstacle],
       },
     });
-
-    if (this.sprite) {
-      this.sprite.setDisplaySize(spriteSize, spriteSize);
-      this.sprite.setDepth(CONSTANTS.ENTITY_RENDER_DEPTH_LIVING);
-      if (this.sprite.setFrame) {
-        this.sprite.setFrame(0);
-      }
-    }
 
     this.velocityX = 0;
     this.velocityY = 0;
@@ -59,6 +54,15 @@ export class Zombie extends Entity {
     this.lastInputAction = null;
     this.replayInvalidated = false;
     this.pendingReplayBites = [];
+
+    if (this.sprite) {
+      this.sprite.setDisplaySize(spriteSize, spriteSize);
+      this.sprite.setDepth(CONSTANTS.ENTITY_RENDER_DEPTH_LIVING);
+      if (this.sprite.setFrame) {
+        this.sprite.setFrame(0);
+      }
+      this.updateSpriteTextureForState();
+    }
   }
 
   moveToward(current, target, maxDelta) {
@@ -126,6 +130,26 @@ export class Zombie extends Entity {
     if (this.isBiting || this.currentSpeed > CONSTANTS.ZOMBIE_SPEED) {
       this.sprite.setTint(0xff4d4d);
     } else if (this.sprite.clearTint) {
+      this.sprite.clearTint();
+    }
+  }
+
+  updateSpriteTextureForState() {
+    if (!this.sprite) {
+      return;
+    }
+
+    const targetTexture = this.isAlive ? ZOMBIE_IDLE_TEXTURE_KEY : ZOMBIE_CORPSE_TEXTURE_KEY;
+    if (this.sprite.texture?.key !== targetTexture) {
+      this.sprite.setTexture(targetTexture);
+    }
+
+    const spriteSize = CONSTANTS.ZOMBIE_SPRITE_SIZE;
+    if (typeof spriteSize === 'number' && this.sprite.setDisplaySize) {
+      this.sprite.setDisplaySize(spriteSize, spriteSize);
+    }
+
+    if (!this.isAlive && this.sprite.clearTint) {
       this.sprite.clearTint();
     }
   }
@@ -364,15 +388,16 @@ export class Zombie extends Entity {
       this.scene.simulationManager.recordZombieDeath(this);
     }
 
-    if (this.sprite && this.sprite.setTint) {
-      this.sprite.setTint(0x4a4a4a);
-    }
+    this.updateSpriteTextureForState();
 
     console.log('Zombie died');
   }
 
   updateSpriteFacing() {
     if (!this.sprite) {
+      return;
+    }
+    if (!this.isAlive) {
       return;
     }
 
@@ -854,11 +879,7 @@ export class Zombie extends Entity {
     this.prevRotation = this.rotation;
 
     if (this.sprite) {
-      if (!this.isAlive) {
-        this.sprite.setTint(0x4a4a4a);
-      } else if (this.sprite.clearTint) {
-        this.sprite.clearTint();
-      }
+      this.updateSpriteTextureForState();
     }
 
     this.updateSpriteFacing();
