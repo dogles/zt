@@ -12,16 +12,12 @@ export class SimulationManager {
     this.lastSnapshotTime = 0;
     this.snapshotInterval = 0.1; // seconds
     this.isRewinding = false;
-    this.rewindTarget = 0;
     this.rewindSpeed = 4; // 4x speed
     this.defaultRewindSpeed = CONSTANTS.REWIND_SPEED_MULTIPLIER ?? this.rewindSpeed;
-    this.rewindTime = 0;
     this.rewindTargetTime = 0;
     this.rewindReason = null;
     this.pendingRewindRequest = null;
     this.isGameOver = false;
-    this.isManualRewinding = false;
-    this.isReplayForward = false;
     this.isPlaybackPaused = false;
     this.maxSimulationTime = 0;
     this.replayEndTime = 0;
@@ -35,10 +31,6 @@ export class SimulationManager {
       CONSTANTS.FIXED_STEP_SECONDS ||
       (CONSTANTS.FIXED_STEP_HZ ? 1 / CONSTANTS.FIXED_STEP_HZ : 1 / 30);
     this.maxStepsPerFrame = CONSTANTS.MAX_SIM_STEPS_PER_FRAME ?? 5;
-    this.snapshotIntervalSteps =
-      CONSTANTS.SNAPSHOT_INTERVAL_STEPS ??
-      Math.max(1, Math.round(this.snapshotInterval / this.fixedStepSeconds));
-    this.lastSnapshotStep = -1;
     this.alpha = 0;
     this.lastPlayerZombieAlive = true;
     this.replayLogs = new Map();
@@ -46,7 +38,7 @@ export class SimulationManager {
   }
 
   recordSnapshot(entityManager) {
-    if (this.isReplayForward || this.isManualRewinding || this.isPlaybackPaused) {
+    if (this.isRewinding || this.isPlaybackPaused) {
       return;
     }
 
@@ -64,22 +56,16 @@ export class SimulationManager {
       return null;
     }
 
-    const existing = this.replayLogs.get(zombie.id);
-    if (existing) {
-      zombie.attachReplayLog(existing);
-      return existing;
-    }
-
     const spawnTime =
       typeof zombie.spawnTime === 'number' ? zombie.spawnTime : this.simulationTime;
     const log = {
       zombieId: zombie.id,
       spawnTime,
       deathTime: null,
-      actions: [],
+      states: [],
     };
     this.replayLogs.set(zombie.id, log);
-    zombie.attachReplayLog(log);
+    this.attachReplayLog(zombie);
     return log;
   }
 
@@ -94,7 +80,7 @@ export class SimulationManager {
         zombieId: zombie.id,
         spawnTime: zombie.spawnTime ?? this.simulationTime,
         deathTime: zombie.deathTime ?? null,
-        actions: zombie.actionLog?.actions ?? [],
+        states: zombie.actionLog?.states ?? [],
       };
       this.replayLogs.set(zombie.id, log);
     }
@@ -115,84 +101,102 @@ export class SimulationManager {
     log.deathTime = zombie.deathTime;
   }
 
-  beginManualRewind(entityManager) {
-    if (this.isRewinding || this.isManualRewinding) {
+  startManualRewind() {
+    this.startRewind(0, { reason: "debug" });
+    this.rewindSpeed = CONSTANTS.CHEAT_REWIND_RATE;
+  }
+
+  startRewind(targetTime, options = {}) {
+    if (this.isRewinding) {
       return;
     }
 
     if (!this.snapshots.length) {
-      console.warn('SimulationManager: no snapshots available for manual rewind.');
       return;
     }
 
-    this.isManualRewinding = true;
-    this.isReplayForward = false;
-    this.isPlaybackPaused = false;
-    this.rewindTime = this.simulationTime;
-    this.currentTime = this.rewindTime;
-    this.rewindSpeed =
-      CONSTANTS.CHEAT_REWIND_RATE ??
-      CONSTANTS.REWIND_SPEED_MULTIPLIER ??
-      this.rewindSpeed;
+    this.isGameOver = false;
+
+    const earliest = this.snapshots[0].time;
+    const clampedTarget = Math.min(this.simulationTime, targetTime);
+    this.rewindTargetTime = Math.max(earliest, clampedTarget);
     this.accumulator = 0;
 
-    entityManager.updateRender(1);
+    this.pendingRewindRequest = null;
+    const timeDelta = Math.max(this.simulationTime - this.rewindTargetTime, 1e-4);
+    const transitionDuration =
+      Math.max(CONSTANTS.REWIND_TRANSITION_DURATION_SECONDS ?? 1, 1e-3);
+    const requiredSpeed = timeDelta / transitionDuration;
+    this.rewindSpeed = Math.max(this.defaultRewindSpeed, requiredSpeed);
+    this.rewindReason = options.reason ?? null;
+    this.isRewinding = true;
+    this.scene.onRewindStart({ targetTime: this.rewindTargetTime, options });
+
+    this.scene.entityManager.updateRender(1);
   }
 
-  updateManualRewind(deltaSeconds, entityManager) {
-    const earliest = this.snapshots[0]?.time ?? 0;
-    const rewindStep = deltaSeconds * (this.rewindSpeed || 1);
-    this.rewindTime = Math.max(earliest, this.rewindTime - rewindStep);
-    this.currentTime = this.rewindTime;
-    this.alpha = 1;
+  updateRewind(deltaSeconds) {
+    const rewindStep = deltaSeconds * this.rewindSpeed;
+    const newTime = Math.max(this.rewindTargetTime, this.simulationTime - rewindStep);
 
-    const snapshot = this.getSnapshot(this.rewindTime);
-    if (snapshot) {
-      entityManager.applySnapshot(snapshot);
-      entityManager.updateRender(1);
-      if (snapshot.rngState) {
-        this.scene.mapManager.setRngState(snapshot.rngState);
-        this.scene.rng = this.scene.mapManager.rng;
-      }
+    this.applySnapshot(this.consumeSnapshotsUntil(newTime));
+    if (this.simulationTime <= this.rewindTargetTime + 1e-4) {
+      this.finishRewind();
     }
   }
 
-  endManualRewind(entityManager) {
-    if (!this.isManualRewinding) {
+  finishRewind() {
+    if (!this.isRewinding) {
       return;
     }
 
-    this.isManualRewinding = false;
-    this.isReplayForward = true;
-    this.isPlaybackPaused = false;
+    this.applySnapshot(this.consumeSnapshotsUntil(this.simulationTime));
+    this.isRewinding = false;
 
-    const snapshot = this.getSnapshot(this.rewindTime);
-    if (snapshot) {
-      entityManager.applySnapshot(snapshot);
-      entityManager.updateRender(1);
-      if (snapshot.rngState) {
-        this.scene.mapManager.setRngState(snapshot.rngState);
-        this.scene.rng = this.scene.mapManager.rng;
+    const entityManager = this.scene.entityManager;
+    const rewindReason = this.rewindReason;
+    let newPlayerZombie = null;
+    if (this.rewindReason === 'death') {
+      newPlayerZombie = entityManager.respawnPlayerZombie();
+      if (newPlayerZombie) {
+        newPlayerZombie.setControlMode('player');
+        this.startZombieLog(newPlayerZombie);
       }
     }
 
-    this.simulationTime = this.rewindTime;
-    this.simulationStep = Math.round(this.simulationTime / this.fixedStepSeconds);
-    this.accumulator = 0;
-    this.currentTime = this.simulationTime;
-    this.maxSimulationTime = Math.max(this.maxSimulationTime, this.simulationTime);
-    this.replayEndTime = this.maxSimulationTime;
-
-    this.enterReplayMode(entityManager);
-  }
-
-  enterReplayMode(entityManager) {
     for (const zombie of entityManager.zombies) {
       this.attachReplayLog(zombie);
-      zombie.setControlMode('replay');
-      const elapsed = this.simulationTime - (zombie.spawnTime ?? 0);
-      zombie.primeReplay(elapsed);
+      if (zombie !== newPlayerZombie) {
+        zombie.setControlMode('replay');
+      }
     }
+
+    if (newPlayerZombie) {
+      entityManager.playerZombie = newPlayerZombie;
+      this.lastPlayerZombieAlive = newPlayerZombie.isAlive !== false;
+      this.lastReanimationTime = this.simulationTime;
+    } else {
+      this.lastPlayerZombieAlive = entityManager.playerZombie?.isAlive !== false;
+    }
+
+    this.scene.onRewindComplete({ reason: rewindReason });
+    this.rewindReason = null;
+  }
+
+  applySnapshot(snapshot) {
+    this.simulationTime = snapshot.time;
+    this.currentTime = this.simulationTime;
+    this.simulationStep = snapshot.step;
+    this.accumulator = 0;
+    this.alpha = 1;
+
+    this.scene.entityManager.applySnapshot(snapshot);
+    if (snapshot.rngState) {
+      this.scene.mapManager.setRngState(snapshot.rngState);
+      this.scene.rng = this.scene.mapManager.rng;
+    }
+
+    this.scene.entityManager.updateRender(1);
   }
 
   rewindToTime(targetTime, options = {}) {
@@ -206,12 +210,9 @@ export class SimulationManager {
   }
 
   update(deltaTime, entityManager, inputHandler) {
-    if (this.isGameOver) {
-      if (entityManager) {
-        entityManager.updateRender(1);
-      }
-      this.alpha = 1;
-      return this.alpha;
+    // Record initial snapshot if none exist
+    if (!this.snapshots.length) {
+      this.recordSnapshot(entityManager);
     }
 
     const deltaSeconds = Number.isFinite(deltaTime) ? deltaTime : 0;
@@ -219,13 +220,8 @@ export class SimulationManager {
       this.accumulator += deltaSeconds;
     }
 
-    if (this.isManualRewinding) {
-      this.updateManualRewind(deltaSeconds, entityManager);
-      return this.alpha;
-    }
-
     if (this.isRewinding) {
-      this.updateRewind(deltaSeconds, entityManager);
+      this.updateRewind(deltaSeconds);
       return this.alpha;
     }
 
@@ -234,41 +230,14 @@ export class SimulationManager {
       return this.alpha;
     }
 
-    if (this.isReplayForward && this.simulationTime >= this.replayEndTime - 1e-4) {
-      this.simulationTime = this.replayEndTime;
-      this.simulationStep = Math.round(this.simulationTime / this.fixedStepSeconds);
-      this.accumulator = 0;
-      this.currentTime = this.simulationTime;
-      this.isReplayForward = false;
-      this.isPlaybackPaused = true;
-      entityManager.updateRender(1);
-      return this.alpha;
-    }
-
     let steps = 0;
+
     while (
       this.accumulator >= this.fixedStepSeconds &&
       steps < this.maxStepsPerFrame &&
       !this.isRewinding
     ) {
       if (this.isGameOver) {
-        break;
-      }
-      if (
-        this.isReplayForward &&
-        this.simulationTime + this.fixedStepSeconds > this.replayEndTime
-      ) {
-        const snapshot = this.getSnapshot(this.replayEndTime);
-        if (snapshot) {
-          entityManager.applySnapshot(snapshot);
-          entityManager.updateRender(1);
-        }
-        this.simulationTime = this.replayEndTime;
-        this.simulationStep = Math.round(this.simulationTime / this.fixedStepSeconds);
-        this.accumulator = 0;
-        this.currentTime = this.simulationTime;
-        this.isReplayForward = false;
-        this.isPlaybackPaused = true;
         break;
       }
 
@@ -286,17 +255,10 @@ export class SimulationManager {
       this.accumulator -= this.fixedStepSeconds;
       steps += 1;
 
-      if (!this.isReplayForward && this.simulationStep % this.snapshotIntervalSteps === 0) {
-        this.recordSnapshot(entityManager);
-      }
+      this.recordSnapshot(entityManager);
+      this.maybeStartRewindFromDeath(entityManager);
 
-      if (!this.isReplayForward) {
-        this.maybeStartRewindFromDeath(entityManager);
-      }
-
-      if (!this.isReplayForward && this.simulationTime > this.maxSimulationTime) {
-        this.maxSimulationTime = this.simulationTime;
-      }
+      this.maxSimulationTime = Math.max(this.simulationTime, this.maxSimulationTime);
     }
 
     if (steps === this.maxStepsPerFrame && this.accumulator >= this.fixedStepSeconds) {
@@ -320,47 +282,21 @@ export class SimulationManager {
     return this.alpha;
   }
 
-  getSnapshot(time) {
+  consumeSnapshotsUntil(time) {
     if (!this.snapshots.length) {
       return null;
     }
 
-    for (let i = this.snapshots.length - 1; i >= 0; i -= 1) {
-      const snapshot = this.snapshots[i];
-      if (snapshot.time <= time) {
-        return snapshot;
+    while (this.snapshots.length > 0) {
+      const snapshot = this.snapshots[this.snapshots.length - 1];
+      if (snapshot.time > time) {
+        this.snapshots.pop();
+      } else {
+        break;
       }
     }
 
-    return this.snapshots[0];
-  }
-
-  startRewind(targetTime, options = {}) {
-    if (this.isRewinding || this.isManualRewinding) {
-      return;
-    }
-
-    if (!this.snapshots.length) {
-      console.warn('SimulationManager: no snapshots available for rewind.');
-      return;
-    }
-
-    const earliest = this.snapshots[0].time;
-    const clampedTarget = Math.min(this.simulationTime, targetTime);
-    this.rewindTargetTime = Math.max(earliest, clampedTarget);
-    this.rewindTarget = this.rewindTargetTime;
-
-    console.log("rewind start and end times:", this.simulationStep, this.rewindTargetTime);
-    this.rewindTime = this.simulationTime;
-    this.pendingRewindRequest = null;
-    const timeDelta = Math.max(this.rewindTime - this.rewindTargetTime, 1e-4);
-    const transitionDuration =
-      Math.max(CONSTANTS.REWIND_TRANSITION_DURATION_SECONDS ?? 1, 1e-3);
-    const requiredSpeed = timeDelta / transitionDuration;
-    this.rewindSpeed = Math.max(this.defaultRewindSpeed, requiredSpeed);
-    this.rewindReason = options.reason ?? null;
-    this.isRewinding = true;
-    this.scene.onRewindStart({ targetTime: this.rewindTargetTime, options });
+    return this.snapshots[this.snapshots.length - 1];
   }
 
   computeRewindTargetTimeFromCorpse(corpse) {
@@ -384,81 +320,9 @@ export class SimulationManager {
     // return clampedCorpseTime;
   }
 
-  updateRewind(deltaSeconds, entityManager) {
-    const rewindStep = deltaSeconds * (this.rewindSpeed || 1);
-    this.rewindTime = Math.max(this.rewindTargetTime, this.rewindTime - rewindStep);
-    this.currentTime = this.rewindTime;
-    this.alpha = 1;
-
-    const snapshot = this.getSnapshot(this.rewindTime);
-    if (snapshot) {
-      entityManager.applySnapshot(snapshot);
-      entityManager.updateRender(1);
-      if (snapshot.rngState) {
-        this.scene.mapManager.setRngState(snapshot.rngState);
-        this.scene.rng = this.scene.mapManager.rng;
-      }
-    }
-
-    if (this.rewindTime <= this.rewindTargetTime + 1e-4) {
-      this.finishRewind(entityManager);
-    }
-  }
-
-  finishRewind(entityManager) {
-    const snapshot = this.getSnapshot(this.rewindTargetTime);
-    if (snapshot) {
-      entityManager.applySnapshot(snapshot);
-      entityManager.updateRender(1);
-      if (snapshot.rngState) {
-        this.scene.mapManager.setRngState(snapshot.rngState);
-        this.scene.rng = this.scene.mapManager.rng;
-      }
-    }
-
-    this.simulationTime = this.rewindTargetTime;
-    this.simulationStep = Math.round(this.simulationTime / this.fixedStepSeconds);
-    this.accumulator = 0;
-    this.currentTime = this.simulationTime;
-    this.isRewinding = false;
-
-    const rewindReason = this.rewindReason;
-    let newPlayerZombie = null;
-    if (this.rewindReason === 'death') {
-      newPlayerZombie = entityManager.respawnPlayerZombie();
-      if (newPlayerZombie) {
-        newPlayerZombie.setControlMode('player');
-        this.startZombieLog(newPlayerZombie);
-      }
-    }
-
-    for (const zombie of entityManager.zombies) {
-      this.attachReplayLog(zombie);
-      if (zombie !== newPlayerZombie) {
-        zombie.setControlMode('replay');
-        const elapsed = this.simulationTime - (zombie.spawnTime ?? 0);
-        zombie.primeReplay(elapsed);
-      }
-    }
-
-    if (newPlayerZombie) {
-      entityManager.playerZombie = newPlayerZombie;
-      this.lastPlayerZombieAlive = newPlayerZombie.isAlive !== false;
-      this.lastReanimationTime = this.simulationTime;
-    } else {
-      this.lastPlayerZombieAlive = entityManager.playerZombie?.isAlive !== false;
-    }
-
-    this.scene.onRewindComplete({ reason: rewindReason });
-
-    this.rewindReason = null;
-  }
-
   maybeStartRewindFromDeath(entityManager) {
     if (
       this.isRewinding ||
-      this.isManualRewinding ||
-      this.isReplayForward ||
       this.isGameOver ||
       !entityManager
     ) {
@@ -512,9 +376,7 @@ export class SimulationManager {
     if (
       !corpse ||
       this.isGameOver ||
-      this.isRewinding ||
-      this.isManualRewinding ||
-      this.isReplayForward
+      this.isRewinding
     ) {
       return;
     }
@@ -537,8 +399,6 @@ export class SimulationManager {
 
     this.pendingRewindRequest = null;
     this.isRewinding = false;
-    this.isManualRewinding = false;
-    this.isReplayForward = false;
     this.isPlaybackPaused = true;
     this.accumulator = 0;
     this.alpha = 1;
@@ -548,9 +408,7 @@ export class SimulationManager {
   }
 
   getDisplayTime() {
-    return this.isRewinding || this.isManualRewinding
-      ? this.rewindTime
-      : this.simulationTime;
+    return this.simulationTime;
   }
 }
 

@@ -265,7 +265,6 @@ export default class GameScene extends Phaser.Scene {
       let cy = this.cameras.main.midPoint.y;
       let vpw = Math.max(CONSTANTS.CANVAS_WIDTH, (cx - x0) * 2, (x1 - cx) * 2);
       let vph = Math.max(CONSTANTS.CANVAS_HEIGHT, (cy - y0) * 2, (y1 - cy) * 2);
-      console.log({ vpw, vph });
       const zoom = Math.max(vpw / CONSTANTS.CANVAS_WIDTH, vph / CONSTANTS.CANVAS_HEIGHT);
       this.cameras.main.setZoom(1 / zoom);
     }
@@ -360,7 +359,7 @@ export default class GameScene extends Phaser.Scene {
         return;
       }
       this.isRewindHeld = true;
-      this.beginManualRewind();
+      this.simulationManager.startManualRewind();
     });
 
     this.input.keyboard.on('keyup-R', () => {
@@ -368,7 +367,7 @@ export default class GameScene extends Phaser.Scene {
         return;
       }
       this.isRewindHeld = false;
-      this.endManualRewind();
+      this.simulationManager.finishRewind();
     });
 
     // Press 'N' to restart with same seed, Shift+N for a new seed
@@ -454,23 +453,6 @@ export default class GameScene extends Phaser.Scene {
       this.entityManager.playerZombie = zombie;
     }
     this.cameras.main.startFollow(zombie.sprite);
-  }
-
-  beginManualRewind() {
-    if (!this.simulationManager) {
-      return;
-    }
-
-    this.detachFromPlayer();
-    this.simulationManager.beginManualRewind(this.entityManager);
-  }
-
-  endManualRewind() {
-    if (!this.simulationManager) {
-      return;
-    }
-
-    this.simulationManager.endManualRewind(this.entityManager);
   }
 
   restartCheat(event) {

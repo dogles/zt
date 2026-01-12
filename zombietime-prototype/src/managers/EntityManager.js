@@ -182,7 +182,6 @@ export class EntityManager {
 
   postPhysicsUpdate(deltaTime) {
     this.resolveActorCollisions();
-    this.processReplayBites();
     this.handleBiteCollisions();
     this.updateBulletsPost(deltaTime);
     this.updateBulletTrails(deltaTime);
@@ -306,9 +305,6 @@ export class EntityManager {
       if (!zombie || !zombie.isAlive || zombie.isBiting) {
         continue;
       }
-      if (zombie.controlMode === 'replay') {
-        continue;
-      }
 
       for (const human of this.humans) {
         if (!human || !human.isAlive) {
@@ -326,18 +322,6 @@ export class EntityManager {
           break;
         }
       }
-    }
-  }
-
-  processReplayBites() {
-    for (const zombie of this.zombies) {
-      if (!zombie || !zombie.isAlive) {
-        continue;
-      }
-      if (zombie.controlMode !== 'replay') {
-        continue;
-      }
-      zombie.consumeReplayBites();
     }
   }
 
