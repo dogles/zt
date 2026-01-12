@@ -775,7 +775,7 @@ export class Human extends Entity {
     }
 
     const corpse = new Corpse(this.scene, this.x, this.y, this.type);
-    this.scene.entityManager.addCorpse(corpse);
+    this.scene.entityManager.addCorpse(corpse, this);
 
     this.destroy();
   }

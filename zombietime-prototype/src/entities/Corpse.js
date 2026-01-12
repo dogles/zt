@@ -40,7 +40,7 @@ export class Corpse extends Entity {
 
     this.humanType = humanType;
     this.createdAt = scene.simulationManager.simulationTime;
-    this.hasBeenReanimated = false;
+    this.reanimated = false;
   }
 
   update() {
@@ -67,7 +67,7 @@ export class Corpse extends Entity {
       y: this.y,
       humanType: this.humanType,
       createdAt: this.createdAt,
-      hasBeenReanimated: this.hasBeenReanimated,
+      reanimated: this.reanimated
     };
   }
 
@@ -76,7 +76,7 @@ export class Corpse extends Entity {
     this.y = state.y;
     this.humanType = state.humanType ?? this.humanType;
     this.createdAt = state.createdAt ?? this.createdAt;
-    this.hasBeenReanimated = Boolean(state.hasBeenReanimated);
+    this.reanimated = state.reanimated;
 
     if (this.bodySprite) {
       this.bodySprite.setPosition(this.x, this.y);
@@ -86,7 +86,7 @@ export class Corpse extends Entity {
     this.prevY = this.y;
     this.prevRotation = this.rotation;
 
-    if (this.hasBeenReanimated) {
+    if (this.reanimated) {
       this.destroy();
     }
   }

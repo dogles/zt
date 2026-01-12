@@ -52,7 +52,7 @@ export const CONSTANTS = {
   REWIND_TRANSITION_DURATION_SECONDS: 1,
   REWIND_CORPSE_SELECTION: 'oldest', // 'oldest', 'newest', 'closest'
   REWIND_USE_CORPSE_TIMESTAMP: true,
-  REWIND_MAX_DURATION_SECONDS: 5000000,
+  // REWIND_MAX_DURATION_SECONDS: 5,
   SNAPSHOT_INTERVAL: 1, // seconds between state snapshots
   REWIND_TARGET_OFFSET: 0.25, // seconds after corpse creation to rewind to
   CHEAT_REWIND_RATE: 4, // seconds rewound per second while holding the key

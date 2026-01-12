@@ -171,6 +171,7 @@ export default class GameScene extends Phaser.Scene {
     this.entityManager.spawn = spawn;
     this.entityManager.addZombie(playerZombie);
     this.simulationManager.nextRespawnTime += CONSTANTS.PLAYER_ZOMBIE_RESPAWN_DELAY;
+    this.cameras.main.centerOn(startX, startY);
 
     const humanSpawns = mapData?.humans ?? [];
     for (const humanSpawn of humanSpawns) {
@@ -184,10 +185,9 @@ export default class GameScene extends Phaser.Scene {
     // Step 5: Setup camera to follow player (will be updated when player zombie exists)
     //this.cameras.main.setBounds(0, 0, CONSTANTS.WORLD_WIDTH, CONSTANTS.WORLD_HEIGHT);
     this.cameras.main.setZoom(1);
-    if (this.entityManager.playerZombie && this.entityManager.playerZombie.sprite) {
-      this.cameras.main.startFollow(this.entityManager.playerZombie.sprite);
-    }
-    console.log('Camera configured');
+    // if (this.entityManager.playerZombie && this.entityManager.playerZombie.sprite) {
+    //   this.cameras.main.startFollow(this.entityManager.playerZombie.sprite);
+    // }
 
     this.clockText = this.add
       .text(16, 16, '00:00', {
@@ -252,21 +252,32 @@ export default class GameScene extends Phaser.Scene {
     let hasZombies = false;
     for (const zombie of this.entityManager.zombies) {
       if (zombie?.isAlive) {
-        x0 = Math.min(x0, zombie.x - 128);
-        y0 = Math.min(y0, zombie.y - 128);
-        x1 = Math.max(x1, zombie.x + 128);
-        y1 = Math.max(y1, zombie.y + 128);
+        x0 = Math.min(x0, zombie.sprite.x - 128);
+        y0 = Math.min(y0, zombie.sprite.y - 128);
+        x1 = Math.max(x1, zombie.sprite.x + 128);
+        y1 = Math.max(y1, zombie.sprite.y + 128);
         hasZombies = true;
       }
     }
 
     if (hasZombies) {
-      let cx = this.cameras.main.midPoint.x;
-      let cy = this.cameras.main.midPoint.y;
-      let vpw = Math.max(CONSTANTS.CANVAS_WIDTH, (cx - x0) * 2, (x1 - cx) * 2);
-      let vph = Math.max(CONSTANTS.CANVAS_HEIGHT, (cy - y0) * 2, (y1 - cy) * 2);
-      const zoom = Math.max(vpw / CONSTANTS.CANVAS_WIDTH, vph / CONSTANTS.CANVAS_HEIGHT);
-      this.cameras.main.setZoom(1 / zoom);
+      const lerpFactor = 0.1;
+
+      const vpw = Math.max(CONSTANTS.CANVAS_WIDTH, x1 - x0);
+      const vph = Math.max(CONSTANTS.CANVAS_HEIGHT, y1 - y0);
+      const sz = 1 / this.cameras.main.zoom;
+      const dz = Math.max(vpw / CONSTANTS.CANVAS_WIDTH, vph / CONSTANTS.CANVAS_HEIGHT);
+      const lz = 1.0 / (sz + (dz - sz)*lerpFactor);
+      this.cameras.main.setZoom(lz);
+
+      const sx = this.cameras.main.midPoint.x;
+      const sy = this.cameras.main.midPoint.y;
+      const dx = (x0 + x1) / 2;
+      const dy = (y0 + y1) / 2;
+      const lx = sx + (dx - sx)*lerpFactor;
+      const ly = sy + (dy - sy)*lerpFactor;
+
+      this.cameras.main.centerOn(lx, ly);
     }
 
     this.updateRewindCameraPan(dt);
@@ -441,7 +452,7 @@ export default class GameScene extends Phaser.Scene {
 
   detachFromPlayer() {
     this.isDetached = true;
-    this.cameras.main.stopFollow();
+    //this.cameras.main.stopFollow();
   }
 
   attachToZombie(zombie) {
@@ -452,7 +463,7 @@ export default class GameScene extends Phaser.Scene {
     if (this.entityManager) {
       this.entityManager.playerZombie = zombie;
     }
-    this.cameras.main.startFollow(zombie.sprite);
+    //this.cameras.main.startFollow(zombie.sprite);
   }
 
   restartCheat(event) {

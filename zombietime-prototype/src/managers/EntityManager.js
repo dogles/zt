@@ -133,8 +133,8 @@ export class EntityManager {
     this.humans.push(human);
   }
 
-  addCorpse(corpse) {
-    this.assignEntityId(corpse);
+  addCorpse(corpse, fromHuman) {
+    corpse.id = fromHuman.id | 0x80000000;
     this.corpses.push(corpse);
     this.corpses.sort((a, b) => a.createdAt - b.createdAt);
     if (this.scene.simulationManager?.handleCorpseAdded) {
@@ -237,14 +237,13 @@ export class EntityManager {
     for (const corpse of this.corpses) {
       corpse.syncFromBody({ syncRotation: false });
     }
-
   }
 
-  getCorpseToReanimate(fx, fy) {
+  getCorpseToReanimate(fx, fy, earliestTime) {
     if (CONSTANTS.REWIND_CORPSE_SELECTION === 'newest') {
       for (let i = this.corpses.length - 1; i >= 0; i -= 1) {
         const corpse = this.corpses[i];
-        if (!corpse || corpse.hasBeenReanimated) {
+        if (!corpse || corpse.createdAt <= earliestTime) {
           continue;
         }
         if (corpse.isDestroyed && corpse.isDestroyed()) {
@@ -255,10 +254,7 @@ export class EntityManager {
       return null;
     } else if (CONSTANTS.REWIND_CORPSE_SELECTION === 'oldest') {
       for (const corpse of this.corpses) {
-        if (!corpse) {
-          continue;
-        }
-        if (corpse.hasBeenReanimated) {
+        if (!corpse || corpse.createdAt <= earliestTime) {
           continue;
         }
         if (corpse.isDestroyed && corpse.isDestroyed()) {
@@ -270,10 +266,7 @@ export class EntityManager {
       let closestDistSq = Infinity;
       let closest = null;
       for (const corpse of this.corpses) {
-        if (!corpse) {
-          continue;
-        }
-        if (corpse.hasBeenReanimated) {
+        if (!corpse || corpse.createdAt <= earliestTime) {
           continue;
         }
         if (corpse.isDestroyed && corpse.isDestroyed()) {
@@ -534,15 +527,14 @@ export class EntityManager {
     }
   }
 
-  // reanimateCorpse(corpse) {
-  //   if (!corpse || corpse.hasBeenReanimated) {
-  //     return null;
-  //   }
-
-  respawnPlayerZombie() {
-    const zombie = new Zombie(this.scene, this.spawn.x, this.spawn.y); // corpse.x, corpse.y);
+  respawnPlayerZombie(corpse) {
+    const zombie = new Zombie(this.scene, corpse.x ?? this.spawn.x, corpse.y ?? this.spawn.y);
     this.addZombie(zombie);
     this.playerZombie = zombie;
+    if (corpse) {
+      corpse.reanimated = true;
+      corpse.destroy();
+    }
     return zombie;
   }
 
@@ -637,7 +629,6 @@ export class EntityManager {
     for (const state of corpseStates) {
       const corpse = new Corpse(this.scene, state.x, state.y, state.humanType);
       corpse.id = state.id;
-      maxEntityId = Math.max(maxEntityId, corpse.id ?? 0);
       corpse.applySnapshot(state, entityLookup);
       this.corpses.push(corpse);
       entityLookup.set(corpse.id, corpse);
@@ -661,9 +652,6 @@ export class EntityManager {
       this.bullets.push(bullet);
       entityLookup.set(bullet.id, bullet);
     }
-
-    this.nextEntityId = Math.max(this.nextEntityId, maxEntityId + 1);
-    this.nextTrailId = Math.max(this.nextTrailId, maxTrailId + 1);
 
     for (const zombie of this.zombies) {
       this.scene.simulationManager.attachReplayLog(zombie);

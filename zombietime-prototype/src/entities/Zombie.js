@@ -129,10 +129,22 @@ export class Zombie extends Entity {
       return;
     }
 
+    const red = 0xff4d4d;
     if (this.isBiting || this.isRunning()) {
-      this.sprite.setTint(0xff4d4d);
-    } else if (this.sprite.clearTint) {
+      this.sprite.setTint(red);
+    } else {
       this.sprite.clearTint();
+    }
+
+    if (this.controlMode === 'player' && this.isAlive) {
+      if (!this.glowEffect) {
+        this.glowEffect = this.sprite.preFX.addGlow(0xFFFFFF, 0.8);
+      }
+    } else{ 
+      if (this.glowEffect) {
+        this.sprite.preFX.remove(this.glowEffect);
+        this.glowEffect = null;
+      }
     }
   }
 
