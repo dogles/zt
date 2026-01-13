@@ -7,6 +7,7 @@ import { CONSTANTS } from '../constants.js';
 import Entity from './Entity.js';
 import Corpse from './Corpse.js';
 import Bullet from './Bullet.js';
+import { RangedWeapon, MeleeWeapon } from '../weapons/Weapon.js';
 
 const HUMAN_COLORS = {
   civilian: 0x4aa3df,
@@ -40,120 +41,6 @@ const getHumanTextureKey = (type, isFleeing) => {
   }
   return DEFAULT_HUMAN_TEXTURE_KEY;
 };
-
-class RangedWeapon {
-  constructor({ cooldown, reloadTime, rounds, spread, pellets = 1, damage }) {
-    this.type = 'ranged';
-    this.cooldown = cooldown;
-    this.reloadTime = reloadTime;
-    this.rounds = rounds;
-    this.spread = spread;
-    this.pellets = pellets;
-    this.damage = damage;
-    this.cooldownRemaining = 0;
-    this.reloadRemaining = 0;
-    this.pendingReload = false;
-    this.roundsRemaining = rounds;
-  }
-
-  update(deltaTime) {
-    this.cooldownRemaining = Math.max(0, this.cooldownRemaining - deltaTime);
-
-    if (!this.isReloading() && this.pendingReload && this.cooldownRemaining === 0) {
-      this.pendingReload = false;
-      if (this.reloadTime > 0) {
-        this.reloadRemaining = this.reloadTime;
-      } else {
-        this.roundsRemaining = this.rounds;
-      }
-    }
-
-    if (this.reloadRemaining > 0) {
-      this.reloadRemaining = Math.max(0, this.reloadRemaining - deltaTime);
-      if (this.reloadRemaining === 0) {
-        this.roundsRemaining = this.rounds;
-      }
-    }
-  }
-
-  isReloading() {
-    return this.reloadRemaining > 0;
-  }
-
-  canFire() {
-    return this.cooldownRemaining === 0 && !this.isReloading() && this.roundsRemaining > 0;
-  }
-
-  consumeRound() {
-    if (this.roundsRemaining <= 0) {
-      return;
-    }
-
-    this.roundsRemaining -= 1;
-    this.cooldownRemaining = this.cooldown;
-
-    if (this.roundsRemaining === 0) {
-      this.pendingReload = true;
-    }
-  }
-
-  getState() {
-    return {
-      type: this.type,
-      cooldownRemaining: this.cooldownRemaining,
-      reloadRemaining: this.reloadRemaining,
-      pendingReload: this.pendingReload,
-      roundsRemaining: this.roundsRemaining,
-    };
-  }
-
-  applyState(state) {
-    if (!state) {
-      return;
-    }
-    this.cooldownRemaining = state.cooldownRemaining ?? this.cooldownRemaining;
-    this.reloadRemaining = state.reloadRemaining ?? this.reloadRemaining;
-    this.pendingReload = state.pendingReload ?? this.pendingReload;
-    this.roundsRemaining = state.roundsRemaining ?? this.roundsRemaining;
-  }
-}
-
-class MeleeWeapon {
-  constructor({ cooldown, damage, range, arc }) {
-    this.type = 'melee';
-    this.cooldown = cooldown;
-    this.damage = damage;
-    this.range = range;
-    this.arc = arc;
-    this.cooldownRemaining = 0;
-  }
-
-  update(deltaTime) {
-    this.cooldownRemaining = Math.max(0, this.cooldownRemaining - deltaTime);
-  }
-
-  canSwing() {
-    return this.cooldownRemaining === 0;
-  }
-
-  triggerSwing() {
-    this.cooldownRemaining = this.cooldown;
-  }
-
-  getState() {
-    return {
-      type: this.type,
-      cooldownRemaining: this.cooldownRemaining,
-    };
-  }
-
-  applyState(state) {
-    if (!state) {
-      return;
-    }
-    this.cooldownRemaining = state.cooldownRemaining ?? this.cooldownRemaining;
-  }
-}
 
 export class Human extends Entity {
   constructor(scene, x, y, options = {}) {
@@ -203,7 +90,6 @@ export class Human extends Entity {
     this.isFleeing = false;
     this.fleeCooldownRemaining = 0;
     this.weapon = null; // Will be set based on type
-    this.hasThrownMolotov = false;
     this.bitingZombies = new Set();
     this.patrolRoute = Array.isArray(patrolRoute) ? patrolRoute : null;
     this.currentWaypointIndex = 0;
@@ -253,22 +139,14 @@ export class Human extends Entity {
       this.applyBiteDamage(
         CONSTANTS.BITE_DAMAGE_PER_SECOND * this.bitingZombies.size * deltaTime
       );
-      this.velocityX = 0;
-      this.velocityY = 0;
-      if (usesPhysics) {
-        this.bodySprite.setVelocity(0, 0);
-      }
+      this.stopMovement();
       this.updateSpriteFacing();
       this.updateBiteTint();
       return;
     }
 
-    if (this.weapon && this.weapon.isReloading && this.weapon.isReloading()) {
-      this.velocityX = 0;
-      this.velocityY = 0;
-      if (usesPhysics) {
-        this.bodySprite.setVelocity(0, 0);
-      }
+    if (this.weapon && this.weapon.shouldFreezeOwnerMovement()) {
+      this.stopMovement();
       this.updateSpriteFacing();
       this.updateBiteTint();
       return;
@@ -279,30 +157,13 @@ export class Human extends Entity {
     let handled = false;
     let wantsToFlee = false;
 
-    if (this.type === 'civilian') {
-      if (target) {
+    if (target) {
+      if (this.type === 'civilian') {
         wantsToFlee = true;
         this.fleeFrom(target, deltaTime);
         handled = true;
-      }
-    } else if (this.type === 'bomber') {
-      if (!this.hasThrownMolotov && target) {
-        this.throwMolotov(target);
-        this.hasThrownMolotov = true;
-      }
-
-      if (target) {
-        wantsToFlee = true;
-        this.fleeFrom(target, deltaTime);
-        handled = true;
-      }
-    } else if (this.weapon && this.weapon.type === 'melee') {
-      if (target) {
-        handled = this.handleMelee(target, deltaTime);
-      }
-    } else if (this.weapon && this.weapon.type === 'ranged') {
-      if (target) {
-        handled = this.handleRanged(target, deltaTime);
+      } else if (this.weapon) {
+        handled = this.handleTargetEnagement(target, deltaTime);
       }
     }
 
@@ -378,60 +239,11 @@ export class Human extends Entity {
     }
   }
 
-  attack(target) {
-    if (!this.weapon || !target || !target.isAlive) {
-      return;
-    }
-
-    if (this.weapon.type === 'melee') {
-      if (!this.weapon.canSwing()) {
-        return;
-      }
-
-      const dx = target.x - this.x;
-      const dy = target.y - this.y;
-      const distance = Math.hypot(dx, dy);
-      if (distance > this.weapon.range) {
-        return;
-      }
-
-      const targetAngle = Math.atan2(dy, dx);
-      const arcRadians = (this.weapon.arc * Math.PI) / 180;
-      const angleDiff = Math.atan2(
-        Math.sin(targetAngle - this.rotation),
-        Math.cos(targetAngle - this.rotation)
-      );
-      if (Math.abs(angleDiff) > arcRadians / 2) {
-        return;
-      }
-
-      target.takeDamage(this.weapon.damage, this);
-      this.weapon.triggerSwing();
-      return;
-    }
-
-    if (this.weapon.type === 'ranged') {
-      if (!this.weapon.canFire()) {
-        return;
-      }
-
-      const baseAngle = this.rotation;
-      const pellets = this.weapon.pellets || 1;
-
-      for (let i = 0; i < pellets; i += 1) {
-        const spread = (this.getRandom() * 2 - 1) * this.weapon.spread;
-        const angle = baseAngle + spread;
-        this.spawnBullet(angle, CONSTANTS.BULLET_SPEED, this.weapon.damage);
-      }
-
-      this.weapon.consumeRound();
-    }
-  }
-
   createWeapon(type) {
     switch (type) {
       case 'police':
         return new RangedWeapon({
+          owner: this,
           cooldown: CONSTANTS.POLICE_PISTOL_COOLDOWN,
           reloadTime: CONSTANTS.POLICE_PISTOL_RELOAD_TIME,
           rounds: CONSTANTS.POLICE_PISTOL_ROUNDS,
@@ -440,6 +252,7 @@ export class Human extends Entity {
         });
       case 'swat':
         return new RangedWeapon({
+          owner: this,
           cooldown: CONSTANTS.SWAT_SHOTGUN_COOLDOWN,
           reloadTime: CONSTANTS.SWAT_SHOTGUN_RELOAD_TIME,
           rounds: CONSTANTS.SWAT_SHOTGUN_ROUNDS,
@@ -449,6 +262,7 @@ export class Human extends Entity {
         });
       case 'spec-ops':
         return new RangedWeapon({
+          owner: this,
           cooldown: CONSTANTS.SPEC_OPS_RIFLE_COOLDOWN,
           reloadTime: CONSTANTS.SPEC_OPS_RIFLE_RELOAD_TIME,
           rounds: CONSTANTS.SPEC_OPS_RIFLE_ROUNDS,
@@ -457,6 +271,7 @@ export class Human extends Entity {
         });
       case 'militia':
         return new MeleeWeapon({
+          owner: this,
           cooldown: CONSTANTS.MELEE_COOLDOWN,
           damage: CONSTANTS.MELEE_DAMAGE,
           range: CONSTANTS.MELEE_DAMAGE_RANGE,
@@ -625,88 +440,22 @@ export class Human extends Entity {
     this.moveForward(CONSTANTS.HUMAN_FLEE_SPEED, deltaTime);
   }
 
-  handleRanged(target, deltaTime) {
+  handleTargetEnagement(target, deltaTime) {
     const targetAngle = Math.atan2(target.y - this.y, target.x - this.x);
     this.turnToward(targetAngle, deltaTime);
-    this.velocityX = 0;
-    this.velocityY = 0;
-    if (this.usesPhysics) {
-      this.bodySprite.setVelocity(0, 0);
+
+    if (!this.weapon.canEngage(target)) {
+      return false;
     }
 
-    const aimDiffRadians = Math.atan2(
-      Math.sin(targetAngle - this.rotation),
-      Math.cos(targetAngle - this.rotation)
-    );
-    const aimDiffDegrees = Math.abs((aimDiffRadians * 180) / Math.PI);
-    const aimTolerance = CONSTANTS.HUMAN_RANGED_AIM_TOLERANCE_DEGREES ?? 5;
-
-    if (aimDiffDegrees <= aimTolerance) {
-      const startX = this.x;
-      const startY = this.y;
-      const endX = target.x;
-      const endY = target.y;
-
-      const buildingImpact = this.scene.mapManager?.getSegmentImpactPoint(
-        startX,
-        startY,
-        endX,
-        endY
-      );
-      if (buildingImpact && buildingImpact.fraction < 1) {
-        return true;
-      }
-
-      const humanBlock = this.scene.entityManager.findFirstHumanBlocker(
-        this,
-        startX,
-        startY,
-        endX,
-        endY
-      );
-      if (humanBlock) {
-        return true;
-      }
-
-      this.attack(target);
-    }
-
-    return true;
-  }
-
-  handleMelee(target, deltaTime) {
-    const targetAngle = Math.atan2(target.y - this.y, target.x - this.x);
-    const distance = Math.hypot(target.x - this.x, target.y - this.y);
-
-    this.turnToward(targetAngle, deltaTime);
-
-    if (distance <= CONSTANTS.MELEE_DAMAGE_RANGE) {
-      this.velocityX = 0;
-      this.velocityY = 0;
-      if (this.usesPhysics) {
-        this.bodySprite.setVelocity(0, 0);
-      }
-      this.attack(target);
+    this.stopMovement();
+    if (this.weapon.ready() && this.weapon.shouldFireAt(target)) {
+      this.weapon.fire();
     } else {
-      this.moveForward(CONSTANTS.HUMAN_PATROL_SPEED, deltaTime);
+      //console.log('should not fire at', this.weapon.ready(), this.weapon.shouldFireAt(target));
     }
 
-    return true;
-  }
-
-  spawnBullet(angle, speed, damage, kind = 'bullet') {
-    const vx = Math.cos(angle) * speed;
-    const vy = Math.sin(angle) * speed;
-    const bullet = new Bullet(this.scene, this.x, this.y, vx, vy, damage, {
-      owner: this,
-      kind,
-    });
-    this.scene.entityManager.addBullet(bullet);
-  }
-
-  throwMolotov(target) {
-    const angle = Math.atan2(target.y - this.y, target.x - this.x);
-    this.spawnBullet(angle, CONSTANTS.BULLET_SPEED, CONSTANTS.BULLET_DAMAGE, 'molotov');
+    return true; // movement handled
   }
 
   applyBiteDamage(amount) {
@@ -781,6 +530,9 @@ export class Human extends Entity {
   }
 
   serialize() {
+    let weaponState = {};
+    this.weapon?.writeState(weaponState);
+
     return {
       id: this.id,
       x: this.x,
@@ -795,9 +547,8 @@ export class Human extends Entity {
       type: this.type,
       patrolRoute: this.patrolRoute,
       currentWaypointIndex: this.currentWaypointIndex,
-      hasThrownMolotov: this.hasThrownMolotov,
       bitingZombieIds: Array.from(this.bitingZombies).map((zombie) => zombie.id),
-      weaponState: this.weapon ? this.weapon.getState() : null,
+      weaponState: weaponState
     };
   }
 
@@ -814,15 +565,12 @@ export class Human extends Entity {
     this.type = state.type ?? this.type;
     this.patrolRoute = state.patrolRoute ?? this.patrolRoute;
     this.currentWaypointIndex = state.currentWaypointIndex ?? 0;
-    this.hasThrownMolotov = Boolean(state.hasThrownMolotov);
     this.pendingBitingZombieIds = Array.isArray(state.bitingZombieIds)
       ? state.bitingZombieIds
       : [];
     this.bitingZombies.clear();
 
-    if (this.weapon) {
-      this.weapon.applyState(state.weaponState);
-    }
+    this.weapon?.readState(state.weaponState);
 
     if (this.bodySprite) {
       this.bodySprite.setPosition(this.x, this.y);

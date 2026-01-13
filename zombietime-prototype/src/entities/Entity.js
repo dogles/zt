@@ -118,6 +118,14 @@ export class Entity {
     this.updateRender(alpha);
   }
 
+  stopMovement() {
+    this.velocityX = 0;
+    this.velocityY = 0;
+    if (this.bodySprite?.body) {
+      this.bodySprite.setVelocity(0, 0);
+    }
+  }
+
   applyMovement(deltaX, deltaY, deltaTime, radius) {
     const mapManager = this.scene.mapManager;
     let nextX = this.x + deltaX;
