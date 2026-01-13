@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ZOMBIETIME Prototype</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --side-panels-width: 0px;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(circle at top, #1a1f2b 0%, #0d0f12 45%, #0a0c0f 100%);
+        color: #dfe6ee;
+        font-family: "Cascadia Mono", "Consolas", "Courier New", monospace;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 100px calc(24px + var(--side-panels-width)) 80px 24px;
+        box-sizing: border-box;
+        transition: padding 0.2s ease;
+      }
+
+      #app {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+      }
+
+      #game-shell {
+        width: min(100%, 1920px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 28px;
+      }
+
+      #game-frame {
+        position: relative;
+        width: 100%;
+        display: flex;
+        justify-content: center;
+      }
+
+      #game-container {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+      }
+
+      #game-container canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-width: 100%;
+        border-radius: 12px;
+        border: 1px solid #2b3345;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+        image-rendering: pixelated;
+      }
+
+      #game-logo {
+        position: absolute;
+        top: -150px;
+        left: -120px;
+        transform: none;
+        width: min(320px, 45vw);
+        height: auto;
+        pointer-events: none;
+        filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.6));
+      }
+
+      #side-panels {
+        position: fixed;
+        top: 0;
+        right: 0;
+        height: 100vh;
+        display: flex;
+        align-items: stretch;
+        z-index: 10;
+      }
+
+      #instructions-panel,
+      #debug-sidebar {
+        width: 52px;
+        height: 100%;
+        padding: 14px 12px;
+        background: linear-gradient(180deg, #1a1f2b 0%, #10141b 60%, #0d0f12 100%);
+        border-left: 1px solid #2b3345;
+        box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+        box-sizing: border-box;
+        overflow: hidden;
+        transition: width 0.2s ease;
+      }
+
+      #instructions-panel[open] {
+        width: 320px;
+      }
+
+      #debug-sidebar[open] {
+        width: 260px;
+      }
+
+      #instructions-panel summary,
+      #debug-sidebar summary {
+        list-style: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0;
+        font-size: 13px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #dfe6ee;
+        user-select: none;
+      }
+
+      #instructions-panel summary::-webkit-details-marker,
+      #debug-sidebar summary::-webkit-details-marker {
+        display: none;
+      }
+
+      #instructions-panel summary::after,
+      #debug-sidebar summary::after {
+        content: "+";
+        margin-left: auto;
+        color: #7bdcff;
+      }
+
+      #instructions-panel[open] summary::after,
+      #debug-sidebar[open] summary::after {
+        content: "-";
+      }
+
+      #instructions-panel:not([open]) summary,
+      #debug-sidebar:not([open]) summary {
+        height: 100%;
+        justify-content: center;
+      }
+
+      #instructions-panel:not([open]) summary::after,
+      #debug-sidebar:not([open]) summary::after {
+        content: "";
+      }
+
+      #instructions-panel:not([open]) summary span,
+      #debug-sidebar:not([open]) summary span {
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+      }
+
+      #instructions-panel .instructions-content,
+      #debug-sidebar .debug-content {
+        margin-top: 14px;
+      }
+
+      #instructions-panel h2 {
+        margin: 0 0 8px;
+        font-size: 14px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #9fb1c5;
+      }
+
+      #instructions-panel p {
+        margin: 0;
+        color: #d2d9e4;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      #debug-sidebar ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      #debug-sidebar li {
+        font-size: 13px;
+        line-height: 1.35;
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+      }
+
+      #debug-sidebar .key {
+        display: inline-block;
+        min-width: 54px;
+        padding: 2px 6px;
+        border: 1px solid #3a4257;
+        border-radius: 6px;
+        background: #151a24;
+        color: #7bdcff;
+        text-align: center;
+        font-weight: 600;
+      }
+
+      #debug-sidebar .note {
+        margin-top: 12px;
+        font-size: 12px;
+        color: #9aa6b2;
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-CIE-y6f1.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <main id="game-shell">
+        <div id="game-frame">
+          <img id="game-logo" alt="ZOMBIETIME logo" />
+          <div id="game-container"></div>
+        </div>
+      </main>
+    </div>
+    <div id="side-panels">
+      <details id="instructions-panel" aria-label="Game instructions" open>
+        <summary><span>Instructions</span></summary>
+        <div class="instructions-content">
+          <h2>Instructions</h2>
+          <p>Game instructions go here. (TBD)</p>
+        </div>
+      </details>
+      <details id="debug-sidebar" role="complementary" aria-label="Debug controls">
+        <summary><span>Cheat / Debug</span></summary>
+        <div class="debug-content">
+          <ul>
+            <li><span class="key">D</span>Toggle Matter debug draw</li>
+            <li><span class="key">L</span>Log scene status</li>
+            <li><span class="key">K</span>Kill nearest human</li>
+            <li><span class="key">I</span>Toggle zombie invincibility</li>
+            <li><span class="key">F</span>Toggle fog visibility</li>
+            <li><span class="key">H</span>Toggle nav heatmap</li>
+            <li><span class="key">RMB</span>Spawn AI zombie at cursor</li>
+            <li><span class="key">R</span>Hold to rewind, release to replay</li>
+            <li><span class="key">N</span>Restart with same seed</li>
+            <li><span class="key">Shift+N</span>Restart with new seed</li>
+          </ul>
+          <div class="note">While rewinding: click + drag to pan camera.</div>
+        </div>
+      </details>
+    </div>
+  </body>
+</html>
