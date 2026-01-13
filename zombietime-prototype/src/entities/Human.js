@@ -66,6 +66,7 @@ export class Human extends Entity {
       useMatter: true,
       bodyOptions: {
         shape: 'circle',
+        isStatic: true,
         radius: CONSTANTS.HUMAN_COLLISION_RADIUS,
         frictionAir: 0.1,
         label: 'human',
@@ -437,7 +438,12 @@ export class Human extends Entity {
   fleeFrom(target, deltaTime) {
     const angle = Math.atan2(this.y - target.y, this.x - target.x);
     this.turnToward(angle, deltaTime);
-    this.moveForward(CONSTANTS.HUMAN_FLEE_SPEED, deltaTime);
+
+    const nx = Math.cos(angle), ny = Math.sin(angle);
+    const cx = Math.cos(this.rotation), cy = Math.sin(this.rotation);
+    const dotProd = nx*cx + ny*cy;
+
+    this.moveForward(CONSTANTS.HUMAN_FLEE_SPEED * Math.max(0, dotProd), deltaTime);
   }
 
   handleTargetEnagement(target, deltaTime) {
@@ -523,10 +529,11 @@ export class Human extends Entity {
       this.scene.simulationManager.numRespawns++;
     }
 
-    const corpse = new Corpse(this.scene, this.x, this.y, this.type);
-    this.scene.entityManager.addCorpse(corpse, this);
+    this.scene.entityManager.respawnPlayerZombie(this);
 
-    this.destroy();
+    // const corpse = new Corpse(this.scene, this.x, this.y, this.type);
+    // this.scene.entityManager.addCorpse(corpse, this);
+    // this.destroy();
   }
 
   serialize() {

@@ -303,6 +303,8 @@ export class SimulationManager {
   }
 
   maybeStartRewindFromDeath(entityManager) {
+    return;
+
     if (
       this.isRewinding ||
       this.isGameOver ||

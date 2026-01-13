@@ -3,7 +3,7 @@
  * All adjustable game values for ZOMBIETIME prototype
  */
 
-const FIXED_STEP_HZ = 30;
+const FIXED_STEP_HZ = 60;
 const FIXED_STEP_SECONDS = 1 / FIXED_STEP_HZ;
 const MATTER_BASE_DELTA = 1000 / FIXED_STEP_HZ;
 
@@ -26,7 +26,7 @@ export const CONSTANTS = {
   SNAPSHOT_INTERVAL_STEPS: 3, // 0.1s at 30hz
 
   // Zombie mechanics
-  ZOMBIE_SPEED: 256, // pixels/second
+  ZOMBIE_SPEED: 500, // pixels/second
   ZOMBIE_RUN_SPEED_MULTIPLIER: 2.0,
   ZOMBIE_RUN_COOLDOWN: 0.5, // seconds between run actions
   ZOMBIE_RUN_DURATION: 0.75, // seconds before deceleration starts (includes accel + sustain)
@@ -42,7 +42,7 @@ export const CONSTANTS = {
   ZOMBIE_AI_RUN_TRIGGER_RANGE: 512, // pixels
 
   // Bite mechanics
-  BITE_DURATION: 0.3, // seconds
+  BITE_DURATION: 0.66, // seconds
   BITE_DAMAGE_PER_SECOND: 100, // health reduction per second while biting
   BITE_RANGE: 0, // pixels
 
@@ -69,9 +69,9 @@ export const CONSTANTS = {
   FOG_BLUR_CORE_RATIO: 0.2,
 
   // Human mechanics
-  HUMAN_ROTATION_SPEED: 180, // degrees/second
-  HUMAN_PATROL_SPEED: 200, // pixels/second
-  HUMAN_FLEE_SPEED: 300, // pixels/second (must be faster than ZOMBIE_SPEED)
+  HUMAN_ROTATION_SPEED: 270, // degrees/second
+  HUMAN_PATROL_SPEED: 300, // pixels/second
+  HUMAN_FLEE_SPEED: 480, // pixels/second (must be faster than ZOMBIE_SPEED)
   HUMAN_FLEE_COOLDOWN_SECONDS: 0.3, // delay before switching flee -> idle
   HUMAN_SPRITE_SIZE: 64, // pixels
   HUMAN_COLLISION_RADIUS: 32, // pixels
@@ -89,10 +89,10 @@ export const CONSTANTS = {
   MELEE_DAMAGE_ARC: 90, // degrees
   MELEE_DAMAGE: 100,
 
-  POLICE_PISTOL_COOLDOWN: 0.75, // seconds
+  POLICE_PISTOL_COOLDOWN: 0.4, // seconds
   POLICE_PISTOL_ROUNDS: 6,
   POLICE_PISTOL_RELOAD_TIME: 2.0, // seconds
-  POLICE_PISTOL_SPREAD: 0.2, // radians of spread per bullet
+  POLICE_PISTOL_SPREAD: 0.5, // radians of spread per bullet
 
   SWAT_SHOTGUN_COOLDOWN: 0.5, // seconds
   SWAT_SHOTGUN_ROUNDS: 2,
@@ -153,35 +153,38 @@ export const CONSTANTS = {
   },
   MAP_DISTANCE_BANDS: [
     {
+      minDistanceRatio: 0,
       maxDistanceRatio: 0.35,
       weightMultipliers: {
         civilian: 1.4,
-        police: 1.1,
-        swat: 0.7,
-        'spec-ops': 0.4,
-        militia: 0.6,
-        bomber: 0.4,
+        police: 0,
+        swat: 0.0,
+        'spec-ops': 0.0,
+        militia: 0.0,
+        bomber: 0.0,
       },
     },
     {
+      minDistanceRatio: 0.35,
       maxDistanceRatio: 0.7,
       weightMultipliers: {
-        civilian: 1.0,
-        police: 1.0,
-        swat: 1.0,
-        'spec-ops': 1.0,
-        militia: 1.0,
+        civilian: 0.5,
+        police: 2.0,
+        swat: 0.0,
+        'spec-ops': 0.0,
+        militia: 0.0,
         bomber: 0.8,
       },
     },
     {
+      minDistanceRatio: 0.7,
       maxDistanceRatio: 1,
       weightMultipliers: {
-        civilian: 0.6,
-        police: 0.9,
-        swat: 1.2,
-        'spec-ops': 1.4,
-        militia: 1.1,
+        civilian: 0.3,
+        police: 2.0,
+        swat: 0.0,
+        'spec-ops': 0.0,
+        militia: 2.0,
         bomber: 1.0,
       },
     },

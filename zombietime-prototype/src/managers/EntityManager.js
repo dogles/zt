@@ -169,8 +169,8 @@ export class EntityManager {
 
     const isDetached = Boolean(this.scene.isDetached);
     for (const zombie of this.zombies) {
-      const inputSource = zombie === this.playerZombie && !isDetached ? inputs : null;
-      zombie.updateSim(deltaTime, inputSource);
+      //const inputSource = zombie === this.playerZombie && !isDetached ? inputs : null;
+      zombie.updateSim(deltaTime, inputs);
     }
 
     for (const human of this.humans) {

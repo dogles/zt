@@ -25,7 +25,7 @@ export class Zombie extends Entity {
         frictionAir: 0.1,
         label: 'zombie',
         collisionCategory: categories.actor,
-        collidesWith: [categories.building, categories.obstacle],
+        collidesWith: [categories.building, categories.obstacle, categories.actor],
       },
     });
 
@@ -125,27 +125,28 @@ export class Zombie extends Entity {
   }
 
   updateSpeedTint() {
-    if (!this.sprite || !this.isAlive) {
-      return;
-    }
+    // if (!this.sprite || !this.isAlive) {
+    //   this.sprite.clearTint();
+    //   return;
+    // }
 
-    const red = 0xff4d4d;
-    if (this.isBiting || this.isRunning()) {
-      this.sprite.setTint(red);
-    } else {
-      this.sprite.clearTint();
-    }
+    // const red = 0xff4d4d;
+    // if (this.isBiting || this.isRunning()) {
+    //   this.sprite.setTint(red);
+    // } else {
+    //   this.sprite.clearTint();
+    // }
 
-    if (this.controlMode === 'player' && this.isAlive) {
-      if (!this.glowEffect) {
-        this.glowEffect = this.sprite.preFX.addGlow(0xFFFFFF, 0.8);
-      }
-    } else{ 
-      if (this.glowEffect) {
-        this.sprite.preFX.remove(this.glowEffect);
-        this.glowEffect = null;
-      }
-    }
+    // if (this.controlMode === 'player' && this.isAlive) {
+    //   if (!this.glowEffect) {
+    //     this.glowEffect = this.sprite.preFX.addGlow(0xFFFFFF, 0.8);
+    //   }
+    // } else{ 
+    //   if (this.glowEffect) {
+    //     this.sprite.preFX.remove(this.glowEffect);
+    //     this.glowEffect = null;
+    //   }
+    // }
   }
 
   updateSpriteTextureForState() {
@@ -196,6 +197,7 @@ export class Zombie extends Entity {
     this.velocityX = 0;
     this.velocityY = 0;
     this.bodySprite?.setVelocity(0, 0);
+    this.bodySprite.setStatic(true);
 
     if (this.biteTarget && this.biteTarget.isAlive) {
       this.biteTarget.applyBiteDamage(CONSTANTS.BITE_DAMAGE_PER_SECOND * deltaTime);
@@ -211,6 +213,8 @@ export class Zombie extends Entity {
   }
 
   updateMovementSim(deltaTime, inputs) {
+    this.bodySprite.setStatic(false);
+    
     if (!CONSTANTS.ZOMBIE_HEALTH_DECAY_DISABLED_DURING_BITE && !isInvincible) {
       this.health = Math.max(0, this.health - CONSTANTS.ZOMBIE_HEALTH_DECAY * deltaTime);
     }
@@ -377,6 +381,10 @@ export class Zombie extends Entity {
     if (this.scene.debugInvincibleZombies) {
       return;
     }
+
+    this.bodySprite?.setStatic(true);
+    this.bodySprite.setCollidesWith();
+    this.sprite.setDepth(CONSTANTS.ENTITY_RENDER_DEPTH_CORPSE);
 
     if (!this.isAlive) {
       return;
