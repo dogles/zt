@@ -91,6 +91,12 @@ export class Entity {
     }
   }
 
+  distanceTo(entity) {
+    const dx = entity.x - this.x;
+    const dy = entity.y - this.y;
+    return Math.hypot(dx, dy);
+  }
+
   getInterpolatedRotation(alpha) {
     const delta = Math.atan2(
       Math.sin(this.rotation - this.prevRotation),

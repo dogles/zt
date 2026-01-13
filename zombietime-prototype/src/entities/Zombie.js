@@ -8,6 +8,11 @@ import Entity from './Entity.js';
 
 const ZOMBIE_IDLE_TEXTURE_KEY = 'zombie-idle';
 const ZOMBIE_CORPSE_TEXTURE_KEY = 'zombie-corpse';
+const FLOCK_OPTIONS = { distance: 256, weight : 1.0 };
+const ALIGN_OPTIONS = { distance: 256, weight : 1.0 };
+const AVOID_OPTIONS = { distance: 64,  weight : 4 };
+const STEER_OPTIONS = { distance : 256, weight : 1.0 };
+const HEATMAP_OPTIONS = { weight : 0 };
 
 export class Zombie extends Entity {
   constructor(scene, x, y) {
@@ -25,7 +30,7 @@ export class Zombie extends Entity {
         frictionAir: 0.1,
         label: 'zombie',
         collisionCategory: categories.actor,
-        collidesWith: [categories.building, categories.obstacle, categories.actor],
+        collidesWith: [categories.building, categories.obstacle],
       },
     });
 
@@ -90,6 +95,8 @@ export class Zombie extends Entity {
   }
 
   updateRunState(deltaTime, runInput) {
+    return;
+
     const runRequested = runInput && !this.lastRunInput;
     this.lastRunInput = runInput;
 
@@ -212,6 +219,95 @@ export class Zombie extends Entity {
     }
   }
 
+  flockSteer(flockOptions, alignOptions, avoidOptions) {
+    let numFlock = 0, numAlign = 0, numAvoid = 0;
+    let flockSumX = 0, flockSumY = 0;
+    let alignSumX = 0, alignSumY = 0;
+    let avoidSumX = 0, avoidSumY = 0;
+    for (const zombie of this.scene.entityManager.zombies) {
+      if (!zombie || !zombie.isAlive) {
+         continue;
+      }
+
+      const dist = this.distanceTo(zombie);
+      if (dist <= flockOptions.distance) {
+        flockSumX += zombie.x;
+        flockSumY += zombie.y;
+        ++numFlock;
+      }
+
+      if (dist <= alignOptions.distance) {
+        alignSumX += zombie.velocityX;
+        alignSumY += zombie.velocityY;
+        ++numAlign;
+      }
+
+      if (dist <= avoidOptions.distance) {
+        const closeness = avoidOptions.distance - dist;
+        avoidSumX += (this.x - zombie.x) * closeness;
+        avoidSumY += (this.y - zombie.y) * closeness;
+        ++numAvoid;
+      }
+    }
+
+    let fx = 0, fy = 0;
+    if (numFlock > 0) {
+      flockSumX /= numFlock;
+      flockSumY /= numFlock;
+      fx += (flockSumX - this.x) * flockOptions.weight;
+      fy += (flockSumY - this.y) * flockOptions.weight;
+    }
+
+    if (numAlign > 0) {
+      alignSumX /= numAlign;
+      alignSumY /= numAlign;
+      fx += (alignSumX - this.velocityX) * alignOptions.weight;
+      fy += (alignSumY - this.velocityY) * alignOptions.weight;
+    }
+
+    if (numAvoid > 0) {
+      fx += avoidSumX * avoidOptions.weight;
+      fy += avoidSumY * avoidOptions.weight;
+    }
+
+    return {x: fx, y: fy };
+  }
+
+  mouseSteer(inputs, options) {
+    const dx = this.x - inputs.mouseX;
+    const dy = this.y - inputs.mouseY;
+    const distance = Math.hypot(dx, dy);
+    const alpha = 1.0; // 1.0 - Math.min(1.0, distance/options.distance);
+    const targetAngle = inputs.getMouseAngle(this.x, this.y);
+    return { x: Math.cos(targetAngle) * alpha * options.weight, y: Math.sin(targetAngle) * alpha * options.weight };
+  }
+
+  kbSteer(inputs, options) {
+    let dx = 0, dy = 0;
+    if (inputs.keys['KeyA'] === true) dx -= 1;
+    if (inputs.keys['KeyD'] === true) dx += 1;
+    if (inputs.keys['KeyW'] === true) dy -= 1;
+    if (inputs.keys['KeyS'] === true) dy += 1;
+    console.log(dx, dy, inputs.keys);
+    return { x:dx, y:dy };
+  }
+
+  heatmapSteer(options) {
+    let fx = 0, fy = 0;
+    const mapManager = this.scene.mapManager;
+    const grid = this.scene.mapManager.getHumanDistanceGrid();
+  
+    const target = this.getAiGridTargetAngle(grid, false);
+    let alpha = 0;
+    if (target !== null) {
+      fx = Math.cos(target.angle);
+      fy = Math.sin(target.angle);
+      alpha = 1;// 1.0 - Math.min(1.0, target.distance/options.distance);
+    }
+
+    return { x: fx*alpha*options.weight, y: fy*alpha*options.weight };
+  }
+
   updateMovementSim(deltaTime, inputs) {
     this.bodySprite.setStatic(false);
     
@@ -241,31 +337,47 @@ export class Zombie extends Entity {
 
     this.playhead += deltaTime;
 
-    if (this.controlMode === 'replay') {
-      if (!this.applyReplayStateAtTime(this.playhead)) {
-        // End of replay, switch to AI
-        this.setControlMode('ai');
-      } else {
-        return;
-      }
-    } 
-    
-    if (this.controlMode === 'ai') {
-      const aiControl = this.getAiControl();
-      if (aiControl) {
-        targetAngle = aiControl.targetAngle;
-        runInput = aiControl.runInput;
-      }
-    } else if (inputs) {
-      targetAngle = inputs.getMouseAngle(this.x, this.y);
-      runInput = inputs.isRunning();
+    const boidsInfl = this.flockSteer(FLOCK_OPTIONS, ALIGN_OPTIONS, AVOID_OPTIONS);
+    const inputInfl = this.mouseSteer(inputs, STEER_OPTIONS);
+    //const inputInfl = this.kbSteer(inputs);
+    const heatmapInfl = this.heatmapSteer(HEATMAP_OPTIONS);
+    let forwardX = inputInfl.x + heatmapInfl.x;
+    let forwardY = inputInfl.y + heatmapInfl.y;
+    const forwardLen = Math.hypot(forwardX, forwardY);
+    if (forwardLen > 1e-6) {
+      forwardX /= forwardLen;
+      forwardY /= forwardLen;
+      targetAngle = Math.atan2(forwardY, forwardX);
     }
 
-    const isRunning = this.updateRunState(deltaTime, runInput);
-    const baseRotationSpeed = (CONSTANTS.ZOMBIE_ROTATION_SPEED * Math.PI) / 180;
-    const rotationSpeed = isRunning
-      ? baseRotationSpeed * CONSTANTS.ZOMBIE_RUNNING_ROTATION_REDUCTION
-      : baseRotationSpeed;
+    // if (this.controlMode === 'replay') {
+    //   if (!this.applyReplayStateAtTime(this.playhead)) {
+    //     // End of replay, switch to AI
+    //     this.setControlMode('ai');
+    //   } else {
+    //     return;
+    //   }
+    // } 
+    
+    // if (this.controlMode === 'ai') {
+    //   const aiControl = this.getAiControl();
+    //   if (aiControl) {
+    //     targetAngle = aiControl.targetAngle;
+    //     runInput = aiControl.runInput;
+    //   }
+    // } else if (inputs) {
+    //   targetAngle = inputs.getMouseAngle(this.x, this.y);
+    //   runInput = inputs.isRunning();
+    // }
+
+    // const isRunning = this.updateRunState(deltaTime, runInput);
+    // const baseRotationSpeed = (CONSTANTS.ZOMBIE_ROTATION_SPEED * Math.PI) / 180;
+    // const rotationSpeed = isRunning
+    //   ? baseRotationSpeed * CONSTANTS.ZOMBIE_RUNNING_ROTATION_REDUCTION
+    //   : baseRotationSpeed;
+
+
+    const rotationSpeed = (CONSTANTS.ZOMBIE_ROTATION_SPEED * Math.PI) / 180.0;
     const maxTurn = rotationSpeed * deltaTime;
     const angleDiff = Math.atan2(
       Math.sin(targetAngle - this.rotation),
@@ -280,25 +392,23 @@ export class Zombie extends Entity {
 
     this.rotation = Math.atan2(Math.sin(this.rotation), Math.cos(this.rotation));
 
-    const speed = this.currentSpeed;
-    this.velocityX = Math.cos(this.rotation) * speed;
-    this.velocityY = Math.sin(this.rotation) * speed;
+    const nx = Math.cos(this.rotation), ny = Math.sin(this.rotation);
 
-    if (this.bodySprite !== null) {
-      const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
-      this.bodySprite.setVelocity(
-        this.velocityX * velocityScale,
-        this.velocityY * velocityScale
-      );
-    } else {
-      const deltaX = this.velocityX * deltaTime;
-      const deltaY = this.velocityY * deltaTime;
-      this.applyMovement(deltaX, deltaY, deltaTime, this.collisionRadius);
-    }
+    const speed = this.currentSpeed * Math.max(0, Math.min(1, nx*forwardX + ny*forwardY + 0.5));
+    this.velocityX = nx * speed;
+    this.velocityY = ny * speed;
+    this.velocityX += boidsInfl.x * deltaTime;
+    this.velocityY += boidsInfl.y * deltaTime;
 
-    if (this.controlMode !== 'replay') {
-      this.recordReplayState();
-    }
+    const velocityScale = CONSTANTS.MATTER_VELOCITY_SCALE ?? (1 / 60);
+    this.bodySprite.setVelocity(
+      this.velocityX * velocityScale,
+      this.velocityY * velocityScale
+    );
+
+    // if (this.controlMode !== 'replay') {
+    //   this.recordReplayState();
+    // }
   }
 
   bite(human) {
@@ -563,10 +673,10 @@ export class Zombie extends Entity {
     return { targetAngle: this.rotation, runInput };
   }
 
-  getAiGridTargetAngle() {
+  getAiGridTargetAngle(distanceGrid, followHeat = true) {
     const mapManager = this.scene.mapManager;
     const navGrid = mapManager?.getNavigationGrid?.();
-    const distanceGrid = mapManager?.getHumanDistanceGrid?.();
+    // const distanceGrid = mapManager?.getHumanDistanceGrid?.();
     if (!mapManager || !navGrid || !distanceGrid) {
       return null;
     }
@@ -591,6 +701,10 @@ export class Zombie extends Entity {
       [row + 1, col],
       [row, col - 1],
       [row, col + 1],
+      [row - 1, col - 1],
+      [row - 1, col + 1],
+      [row + 1, col - 1],
+      [row + 1, col + 1]
     ];
 
     for (const [nr, nc] of neighbors) {
@@ -602,7 +716,11 @@ export class Zombie extends Entity {
       }
 
       const distance = distanceGrid[nr][nc];
-      if (distance < 0 || currentDistance < 0 || distance >= bestDistance) {
+      if (distance < 0 || currentDistance < 0) {
+        continue;
+      }
+
+      if ((followHeat && distance <= bestDistance) || (!followHeat && distance >= bestDistance)) {
         continue;
       }
 
@@ -615,10 +733,10 @@ export class Zombie extends Entity {
       const cellSize = navGrid.cellSize;
       const targetX = (bestCol + 0.5) * cellSize;
       const targetY = (bestRow + 0.5) * cellSize;
-      return Math.atan2(targetY - this.y, targetX - this.x);
+      return { distance: bestDistance, angle: Math.atan2(targetY - this.y, targetX - this.x) };
     }
 
-    return mapManager.getCellFallbackAngle(row, col);
+    return null;// mapManager.getCellFallbackAngle(row, col);
   }
 
   recordReplayState() {

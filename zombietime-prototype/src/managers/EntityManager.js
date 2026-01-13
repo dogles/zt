@@ -164,7 +164,8 @@ export class EntityManager {
     this.sortEntitiesById();
 
     if (this.scene.mapManager) {
-      this.scene.mapManager.updateHumanDistanceGrid(this.humans);
+      this.scene.mapManager.updateZombieDensityGrid(this.zombies);
+      this.scene.mapManager.updateHumanDistanceGrid(this.humans, inputs);
     }
 
     const isDetached = Boolean(this.scene.isDetached);

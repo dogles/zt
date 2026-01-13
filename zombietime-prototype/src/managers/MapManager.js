@@ -468,6 +468,8 @@ export class MapManager {
     this.navGrid = null;
     this.humanDistanceGrid = null;
     this.humanDistanceMax = 0;
+    this.zombieDensityGrid = null;
+    this.zombieDensityGridMax = 0;
     this.heatmapGraphics = this.scene.add.graphics();
     this.heatmapGraphics.setDepth(9);
     this.heatmapGraphics.setVisible(false);
@@ -1123,12 +1125,85 @@ export class MapManager {
     this.navGrid = { ...nav, cellSize };
     this.humanDistanceGrid = null;
     this.humanDistanceMax = 0;
+    this.zombieDensityGrid = null;    
+    this.zombieDensityGridMax = 0;
     if (this.heatmapVisible) {
       this.renderHeatmap();
     }
   }
 
-  updateHumanDistanceGrid(humans) {
+  updateZombieDensityGrid(zombies) {
+    if (!this.navGrid) {
+      this.rebuildNavigationGrid();
+    }
+    const navGrid = this.navGrid;
+    if (!navGrid) {
+      return;
+    }
+
+    const { grid, cols, rows, cellSize } = navGrid;
+    const heats = Array.from({ length: rows }, () => Array(cols).fill(0));
+    const queue = [];
+
+    let max = 0;
+    for (const zombie of zombies) {
+      if (!zombie || !zombie.isAlive) {
+        continue;
+      }
+      const cell = this.getNavCell(zombie.x, zombie.y, cellSize, rows, cols);
+      if (!cell) {
+        continue;
+      }
+      const { row, col } = cell;
+      if (!grid[row][col]) {
+        continue;
+      }
+      if (heats[row][col] === 0) {
+        queue.push([row, col]);
+      }
+      heats[row][col] += 1.0;
+      max = Math.max(max, heats[row][col]);
+    }
+
+    let index = 0;
+    while (index < queue.length) {
+      const [row, col] = queue[index];
+      index += 1;
+      const baseHeat = heats[row][col] * 0.95;
+      const neighbors = [
+        [row - 1, col],
+        [row + 1, col],
+        [row, col - 1],
+        [row, col + 1],
+        [row - 1, col - 1],
+        [row - 1, col + 1],
+        [row + 1, col - 1],
+        [row + 1, col + 1]
+      ];
+
+      for (const [nr, nc] of neighbors) {
+        if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) {
+          continue;
+        }        
+        if (!grid[nr][nc]) {
+          continue;
+        }
+        if (heats[nr][nc] < baseHeat) {
+          heats[nr][nc] = baseHeat;
+          queue.push([nr, nc]);
+        }
+      }
+    }
+
+    this.zombieDensityGrid = heats;
+    this.zombieDensityGridMax = max;
+
+    if (this.heatmapVisible) {
+      this.renderHeatmap();
+    } 
+  }
+
+  updateHumanDistanceGrid(humans, inputs) {
     if (!this.navGrid) {
       this.rebuildNavigationGrid();
     }
@@ -1141,26 +1216,31 @@ export class MapManager {
     const distances = Array.from({ length: rows }, () => Array(cols).fill(-1));
     const queue = [];
 
-    if (Array.isArray(humans)) {
-      for (const human of humans) {
-        if (!human || !human.isAlive) {
-          continue;
-        }
-        const cell = this.getNavCell(human.x, human.y, cellSize, rows, cols);
-        if (!cell) {
-          continue;
-        }
-        const { row, col } = cell;
-        if (!grid[row][col]) {
-          continue;
-        }
-        if (distances[row][col] === 0) {
-          continue;
-        }
-        distances[row][col] = 0;
-        queue.push([row, col]);
-      }
+    const cell = this.getNavCell(inputs.mouseX, inputs.mouseY, cellSize, rows, cols);
+    if (cell) {
+      const {row, col} = cell;
+      distances[row][col] = 0;
+      queue.push([row, col]);
     }
+
+    // for (const human of humans) {
+    //   if (!human || !human.isAlive) {
+    //     continue;
+    //   }
+    //   const cell = this.getNavCell(human.x, human.y, cellSize, rows, cols);
+    //   if (!cell) {
+    //     continue;
+    //   }
+    //   const { row, col } = cell;
+    //   if (!grid[row][col]) {
+    //     continue;
+    //   }
+    //   if (distances[row][col] >= 0) {
+    //     continue;
+    //   }
+    //   distances[row][col] = 5;
+    //   queue.push([row, col]);
+    // }
 
     let maxDistance = 0;
     let index = 0;
@@ -1173,13 +1253,17 @@ export class MapManager {
         [row + 1, col],
         [row, col - 1],
         [row, col + 1],
+        [row - 1, col - 1],
+        [row - 1, col + 1],
+        [row + 1, col - 1],
+        [row + 1, col + 1]
       ];
 
       for (const [nr, nc] of neighbors) {
         if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) {
           continue;
         }
-        if (!grid[nr][nc] || distances[nr][nc] >= 0) {
+        if ((grid[row][col] && !grid[nr][nc]) || (distances[nr][nc] >= 0 && distances[nr][nc] <= baseDistance + 1)) {
           continue;
         }
         distances[nr][nc] = baseDistance + 1;
@@ -1204,6 +1288,10 @@ export class MapManager {
     return this.humanDistanceGrid;
   }
 
+  getZombieDensityGrid() {
+    return this.zombieDensityGrid;
+  }
+
   getNavCell(x, y, cellSize, rows, cols) {
     const size = cellSize ?? this.navGrid?.cellSize ?? CONSTANTS.MAP_GRID_CELL_SIZE;
     const row = Math.floor(y / size);
@@ -1220,6 +1308,15 @@ export class MapManager {
 
   getHumanDistanceAtCell(row, col) {
     const grid = this.humanDistanceGrid;
+    if (!grid || row < 0 || col < 0 || row >= grid.length || col >= grid[0].length) {
+      return -1;
+    }
+
+    return grid[row][col];
+  }
+
+  getZombieDensityAtCell(row, col) {
+    const grid = this.zombieDensityGrid;
     if (!grid || row < 0 || col < 0 || row >= grid.length || col >= grid[0].length) {
       return -1;
     }
