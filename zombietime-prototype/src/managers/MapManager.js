@@ -146,14 +146,14 @@ const segmentsIntersect = (x1, y1, x2, y2, x3, y3, x4, y4) => {
   const d2y = y4 - y3;
 
   const denominator = d1x * d2y - d1y * d2x;
-  if (denominator === 0) {
+  const EPSILON = 1e-10;
+  if (Math.abs(denominator) < EPSILON) {
     return false;
   }
 
-  const s = ((x1 - x3) * d2y - (y1 - y3) * d2x) / denominator;
-  const t = ((x1 - x3) * d1y - (y1 - y3) * d1x) / denominator;
-
-  return s >= 0 && s <= 1 && t >= 0 && t <= 1;
+  const s = ((x3 - x1) * d2y - (y3 - y1) * d2x) / denominator;
+  const t = ((x3 - x1) * d1y - (y3 - y1) * d1x) / denominator;
+  return s >= 0 && s <= 1.0 && t >= 0 && t <= 1.0;
 };
 
 const segmentIntersectsRect = (x1, y1, x2, y2, rect) => {
@@ -374,7 +374,7 @@ const getDistanceMultiplier = (distanceRatio, distanceBands) => {
   );
 
   for (const band of sortedBands) {
-    if (distanceRatio <= band.maxDistanceRatio) {
+    if (distanceRatio >= band.minDistanceRatio && distanceRatio <= band.maxDistanceRatio) {
       return band.weightMultipliers || {};
     }
   }
